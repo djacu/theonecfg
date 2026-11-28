@@ -44,6 +44,13 @@
 
   services.udev.extraRules = ''
     SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${config.systemd.package}/bin/systemctl --no-block start power-profile-ac.service"
+
+    # Let a keyboard behind a hub (the KVM, a dock) wake the laptop: hubs start
+    # with wakeup off and do not pass on its signal. Root hubs stay off: arming
+    # one also arms wake on disconnect, and the webcam drops off USB in s2idle,
+    # so every suspend would end at once. "bind", because power/wakeup appears
+    # only once the device is configured, after "add".
+    ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", ATTR{devpath}!="0", ATTR{power/wakeup}="enabled"
   '';
 
   # The charger can change while asleep.
