@@ -382,7 +382,13 @@ in
         # eDP-1, and any screen without a file of its own: once any path is
         # set, Noctalia drops its bundled wallpaper, so those would get none.
         default.path = "${./wallpaper-2880x1920.svg}";
-        monitors.DP-1.path = "${./wallpaper-7680x2160.svg}";
+        # Keyed by serial (patched in overlays/fixes/noctalia) so each file
+        # follows its monitor across ports, docks and the KVM.
+        monitors = {
+          HNTY301614.path = "${./wallpaper-7680x2160.svg}"; # Samsung Odyssey G95NC
+          "4K8X788B12UL".path = "${./wallpaper-3840x2160.svg}"; # Dell U2718Q, main
+          "4K8X788B1UUL".path = "${./wallpaper-2160x3840.svg}"; # Dell U2718Q, portrait
+        };
       };
     })
 
