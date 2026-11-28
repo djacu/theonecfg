@@ -22,8 +22,9 @@ inputs: {
 
       # Per-monitor settings. External monitors are matched by manufacturer,
       # model and serial so they follow the monitor across ports; the laptop
-      # panel has no serial and is matched by its connector. The Samsung name
-      # is as `niri msg outputs` reports it (checked 2026-11-25).
+      # panel has no serial and is matched by its connector. The names are as
+      # `niri msg outputs` reports them (Samsung checked 2026-11-25, Dells
+      # 2026-11-27).
       wayland.windowManager.niri.extraConfig = ''
         output "eDP-1" {
             scale 1.7
@@ -45,6 +46,21 @@ inputs: {
                     proportion 0.5
                 }
             }
+        }
+
+        // Home desk: two Dells, centres level. This one is the main screen.
+        output "Dell Inc. DELL U2718Q 4K8X788B12UL" {
+            scale 1.5
+            position x=1440 y=560
+            focus-at-startup
+        }
+
+        // Left of the main screen, turned counter-clockwise into portrait;
+        // "270" turns the picture back clockwise.
+        output "Dell Inc. DELL U2718Q 4K8X788B1UUL" {
+            scale 1.5
+            transform "270"
+            position x=0 y=0
         }
       '';
 
