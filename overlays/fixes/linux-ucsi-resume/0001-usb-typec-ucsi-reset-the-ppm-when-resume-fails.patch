@@ -1,0 +1,123 @@
+Subject: [PATCH] usb: typec: ucsi: reset the PPM when resume cannot re-enable notifications
+
+After some resumes from s2idle, the EC of a Framework Laptop 13 Pro (Intel
+Core Ultra Series 3) stops raising UCSI notifications. SET_NOTIFICATION_ENABLE
+in ucsi_resume_work() then times out after UCSI_TIMEOUT_MS, and no command
+completion or connector change is signalled again until the PPM is reset.
+ucsi_resume_work() gives up at that point, so port and power supply state stay
+stale: a charger unplugged after such a resume still reads as online.
+
+ucsi_init() resets the PPM by polling, which does not rely on notifications.
+Do the same when re-enabling notifications fails on resume, then try once more.
+Hold ppm_lock across both: the reset disables notifications, so a command sent
+in between, such as GET_CONNECTOR_STATUS from connector change work queued
+before the reset, times out.
+
+Connector changes can be lost while notifications are off, so after a reset
+check every connector, not only those with a registered partner. A connector
+change handler that runs after the reset can store a connected status without
+registering the partner, and ucsi_check_connection() then took the connector
+as already handled. Compare with the registered partner instead.
+
+---
+ drivers/usb/typec/ucsi/ucsi.c |   48 ++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 44 insertions(+), 4 deletions(-)
+
+--- a/drivers/usb/typec/ucsi/ucsi.c
++++ b/drivers/usb/typec/ucsi/ucsi.c
+@@ -1296,7 +1296,12 @@ static void ucsi_partner_change(struct u
+ 
+ static int ucsi_check_connection(struct ucsi_connector *con)
+ {
+-	u8 prev_state = UCSI_CONSTAT(con, CONNECTED);
++	/*
++	 * Compare with what is registered, not with the last status read:
++	 * after a PPM reset, the connector change handler can store a
++	 * status that it does not act on.
++	 */
++	bool prev_state = con->partner;
+ 	int ret;
+ 
+ 	ret = ucsi_get_connector_status(con, false);
+@@ -1518,14 +1523,15 @@ static int ucsi_reset_connector(struct u
+ 	return ucsi_send_command(con->ucsi, command, NULL, 0);
+ }
+ 
+-static int ucsi_reset_ppm(struct ucsi *ucsi)
++/* The caller holds ucsi->ppm_lock. */
++static int __ucsi_reset_ppm(struct ucsi *ucsi)
+ {
+ 	u64 command;
+ 	unsigned long tmo;
+ 	u32 cci;
+ 	int ret;
+ 
+-	mutex_lock(&ucsi->ppm_lock);
++	lockdep_assert_held(&ucsi->ppm_lock);
+ 
+ 	ret = ucsi->ops->poll_cci(ucsi, &cci);
+ 	if (ret < 0)
+@@ -1588,7 +1594,17 @@ static int ucsi_reset_ppm(struct ucsi *u
+ 	} while (!(cci & UCSI_CCI_RESET_COMPLETE));
+ 
+ out:
++	return ret;
++}
++
++static int ucsi_reset_ppm(struct ucsi *ucsi)
++{
++	int ret;
++
++	mutex_lock(&ucsi->ppm_lock);
++	ret = __ucsi_reset_ppm(ucsi);
+ 	mutex_unlock(&ucsi->ppm_lock);
++
+ 	return ret;
+ }
+ 
+@@ -2079,20 +2095,44 @@ static void ucsi_resume_work(struct work
+ {
+ 	struct ucsi *ucsi = container_of(work, struct ucsi, resume_work);
+ 	struct ucsi_connector *con;
++	bool reset = false;
+ 	u64 command;
++	u32 cci;
+ 	int ret;
+ 
+ 	/* Restore UCSI notification enable mask after system resume */
+ 	command = UCSI_SET_NOTIFICATION_ENABLE | ucsi->ntfy;
+ 	ret = ucsi_send_command(ucsi, command, NULL, 0);
+ 	if (ret < 0) {
++		/*
++		 * Some PPMs stop signalling after resume until they are reset.
++		 * Reset by polling, as ucsi_init() does, and enable the
++		 * notifications again before anything else can use the PPM.
++		 */
++		dev_warn(ucsi->dev, "re-enabling notifications failed (%d), resetting PPM\n", ret);
++		mutex_lock(&ucsi->ppm_lock);
++		ret = __ucsi_reset_ppm(ucsi);
++		if (!ret)
++			ret = ucsi_run_command(ucsi, command, &cci, NULL, 0, false);
++		mutex_unlock(&ucsi->ppm_lock);
++		reset = true;
++	}
++	if (ret < 0) {
+ 		dev_err(ucsi->dev, "failed to re-enable notifications (%d)\n", ret);
+ 		return;
+ 	}
+ 
+ 	for (con = ucsi->connector; con->port; con++) {
+ 		mutex_lock(&con->lock);
+-		ucsi_partner_task(con, ucsi_check_connection, 1, 0);
++		/*
++		 * Connector changes may have been lost while notifications
++		 * were off, so check every connector, not only those with a
++		 * registered partner.
++		 */
++		if (reset)
++			ucsi_check_connection(con);
++		else
++			ucsi_partner_task(con, ucsi_check_connection, 1, 0);
+ 		mutex_unlock(&con->lock);
+ 	}
+ }
