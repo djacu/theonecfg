@@ -45,14 +45,16 @@
   services.udev.extraRules = ''
     SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${config.systemd.package}/bin/systemctl --no-block start power-profile-ac.service"
 
-    # Let a keyboard behind a hub (the KVM, a dock) wake the laptop: hubs start
-    # with wakeup off and do not pass on its signal. Root hubs stay off: arming
-    # one also arms wake on disconnect, and the webcam drops off USB in s2idle,
-    # so every suspend would end at once. Hubs present at boot are bound in the
-    # initrd, before these rules load, and coldplug replays only "add"; a hub
-    # plugged in later gets power/wakeup only once configured, after "add",
-    # hence "bind" too.
-    ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", ATTR{devpath}!="0", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
+    # Let a keyboard behind a hub (the KVM, a dock) wake the laptop, and
+    # plugging the KVM or a dock in while asleep: hubs start with wakeup off
+    # and do not pass on a keyboard's signal, and only an armed root hub wakes
+    # on connect. An armed root hub also wakes on disconnect; the webcam drops
+    # off USB in s2idle, and overlays/fixes/linux-xhci-built-in-wake keeps that
+    # from ending each suspend. Hubs present at boot are bound in the initrd,
+    # before these rules load, and coldplug replays only "add"; a hub plugged
+    # in later gets power/wakeup only once configured, after "add", hence
+    # "bind" too.
+    ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
   '';
 
   # The charger can change while asleep.
