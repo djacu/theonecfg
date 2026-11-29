@@ -89,11 +89,11 @@ fixed in KWin MR 9383, so it is not this failure.
 
 ## Attempted stopgap
 
-`dp-reprobe.service` (commit 5478934) forced a probe of every DP connector 0, 3, 10 and 30 s after each Type-C
+`dp-reprobe.service` (commit 2538fe2) forced a probe of every DP connector 0, 3, 10 and 30 s after each Type-C
 partner change. When the failure was reproduced with the service running, the laptop missed the KVM's return
 instead. The EC reported both ports in DP alt mode with hotplug high, but the display engine's ISR read 0 and no
 interrupt arrived. The probes may have disturbed alt mode entry; this was seen in one run and not proven. The service
-was reverted in 93bf863. This result was not reported upstream, since it was only seen with the service running.
+was reverted in 3b6eb19. This result was not reported upstream, since it was only seen with the service running.
 
 ## Upstream
 
