@@ -1,0 +1,136 @@
+From 77c98380d8d21326fa71fd396e121f0e1b785fdd Mon Sep 17 00:00:00 2001
+From: Chenxin Yan <yanchenxin2004@gmail.com>
+Date: Sun, 4 Oct 2026 17:45:48 -0700
+Subject: [PATCH] pam: Skip fingerprint authentication when the lid is closed
+
+When a laptop is used docked with its lid closed, the built-in
+fingerprint reader can't be reached, yet pam_fprintd still claims it and
+waits for a finger until the timeout expires before the PAM stack falls
+through to the password.
+
+Read the LidClosed property from logind before looking up devices, and
+return PAM_AUTHINFO_UNAVAIL if the lid is closed, as we already do when
+no device or no enrolled prints are available. If logind can't be
+queried, behave as before.
+
+Since fprintd can't tell built-in readers from external ones, add an
+"ignore-lid" option for setups using an external reader with the lid
+closed.
+
+Closes: https://gitlab.freedesktop.org/libfprint/fprintd/-/issues/208
+---
+ data/pam_fprintd.pod | 10 +++++++++-
+ pam/pam_fprintd.c    | 43 +++++++++++++++++++++++++++++++++++++++++--
+ 2 files changed, 50 insertions(+), 3 deletions(-)
+
+diff --git a/data/pam_fprintd.pod b/data/pam_fprintd.pod
+index 3ab4643c..615f1669 100644
+--- a/data/pam_fprintd.pod
++++ b/data/pam_fprintd.pod
+@@ -4,7 +4,7 @@ pam_fprintd - PAM module to authenticate against fprintd, the fingerprint daemon
+ 
+ =head1 SYNOPSIS
+ 
+-B<pam_fprintd.so> [debug|debug=[I<on>|I<off>|I<true>|I<false>|I<1>|I<0>]] [max-tries=I<MAX_TRIES>] [timeout=I<TIMEOUT>]
++B<pam_fprintd.so> [debug|debug=[I<on>|I<off>|I<true>|I<false>|I<1>|I<0>]] [max-tries=I<MAX_TRIES>] [timeout=I<TIMEOUT>] [ignore-lid]
+ 
+ =head1 DESCRIPTION
+ 
+@@ -38,6 +38,14 @@ is 30 seconds, with 1 second being the minimum.
+ Use a negative value to set no limit at all, so that fingerprint authentication will
+ be always active while this module is loaded.
+ 
++=item B<ignore-lid>
++
++Attempt fingerprint authentication even when systemd-logind reports that the
++laptop lid is closed. By default, fingerprint authentication is skipped in that
++case, as a built-in reader is usually out of reach. If the lid state can't be
++queried, fingerprint authentication proceeds as usual. Use this option if an
++external reader is used with the lid closed.
++
+ =back
+ 
+ =head1 LIMITATIONS
+diff --git a/pam/pam_fprintd.c b/pam/pam_fprintd.c
+index 3c36890e..0d957c71 100644
+--- a/pam/pam_fprintd.c
++++ b/pam/pam_fprintd.c
+@@ -757,8 +757,34 @@ name_owner_changed (sd_bus_message *m,
+   return 0;
+ }
+ 
++static bool
++is_lid_closed (pam_handle_t *pamh, sd_bus *bus)
++{
++  pf_auto (sd_bus_error) error = SD_BUS_ERROR_NULL;
++  int lid_closed = 0;
++  int r;
++
++  r = sd_bus_get_property_trivial (bus,
++                                   "org.freedesktop.login1",
++                                   "/org/freedesktop/login1",
++                                   "org.freedesktop.login1.Manager",
++                                   "LidClosed",
++                                   &error,
++                                   'b',
++                                   &lid_closed);
++  if (r < 0)
++    {
++      /* logind may not be available, assume the lid is open */
++      if (debug)
++        pam_syslog (pamh, LOG_DEBUG, "Failed to get LidClosed: %s", error.message);
++      return false;
++    }
++
++  return lid_closed;
++}
++
+ static int
+-do_auth (pam_handle_t *pamh, const char *username)
++do_auth (pam_handle_t *pamh, const char *username, bool ignore_lid)
+ {
+   pf_autoptr (verify_data) data = NULL;
+   pf_autoptr (sd_bus) bus = NULL;
+@@ -779,6 +805,14 @@ do_auth (pam_handle_t *pamh, const char *username)
+       return PAM_AUTHINFO_UNAVAIL;
+     }
+ 
++  /* The built-in reader is likely unreachable with the lid closed */
++  if (!ignore_lid && is_lid_closed (pamh, bus))
++    {
++      if (debug)
++        pam_syslog (pamh, LOG_DEBUG, "Lid is closed, skipping fingerprint authentication");
++      return PAM_AUTHINFO_UNAVAIL;
++    }
++
+   data->dev = open_device (pamh, bus, username, &data->has_multiple_devices);
+   if (data->dev == NULL)
+     return PAM_AUTHINFO_UNAVAIL;
+@@ -840,6 +874,7 @@ pam_sm_authenticate (pam_handle_t *pamh, int flags, int argc,
+                      const char **argv)
+ {
+   const char *username;
++  bool ignore_lid = false;
+   int i;
+ 
+   bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
+@@ -860,6 +895,10 @@ pam_sm_authenticate (pam_handle_t *pamh, int flags, int argc,
+               pam_syslog (pamh, LOG_DEBUG, "debug on");
+               debug = true;
+             }
++          else if (str_equal (argv[i], "ignore-lid"))
++            {
++              ignore_lid = true;
++            }
+           else if (str_has_prefix (argv[i], DEBUG_MATCH))
+             {
+               pam_syslog (pamh, LOG_DEBUG, "debug on");
+@@ -917,7 +956,7 @@ pam_sm_authenticate (pam_handle_t *pamh, int flags, int argc,
+         }
+     }
+ 
+-  return do_auth (pamh, username);
++  return do_auth (pamh, username, ignore_lid);
+ }
+ 
+ PAM_EXTERN int
