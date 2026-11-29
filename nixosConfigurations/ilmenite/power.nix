@@ -42,6 +42,32 @@
     '';
   };
 
+  # shortcut: after the KVM is power-cycled while attached, the SoC stops
+  # raising DP hotplug on those USB-C ports until reboot. Unplugged monitors
+  # then stay "connected", so logind treats the laptop as docked and ignores
+  # the lid, and replugged ones stay dark. A forced probe still finds the true
+  # state over AUX, so the udev rule below starts this on every USB-C partner
+  # change. Remove once FrameworkComputer/SoftwareFirmwareIssueTracker#319 or
+  # drm/xe#9595 is fixed.
+  systemd.services.dp-reprobe = {
+    description = "Re-probe the external DisplayPort connectors";
+    serviceConfig.Type = "oneshot";
+    script = ''
+      probe() {
+        for status in /sys/class/drm/card*-DP-*/status; do
+          echo detect > "$status"
+        done
+      }
+      probe
+      # DP alt mode can come up a while after the attach: probe again 3, 10
+      # and 30 s after it.
+      for wait in 3 7 20; do
+        sleep "$wait"
+        probe
+      done
+    '';
+  };
+
   services.udev.extraRules = ''
     SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${config.systemd.package}/bin/systemctl --no-block start power-profile-ac.service"
 
@@ -51,6 +77,9 @@
     # so every suspend would end at once. "bind", because power/wakeup appears
     # only once the device is configured, after "add".
     ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", ATTR{devpath}!="0", ATTR{power/wakeup}="enabled"
+
+    # See dp-reprobe above.
+    SUBSYSTEM=="typec", ENV{DEVTYPE}=="typec_partner", ACTION=="add|remove", RUN+="${config.systemd.package}/bin/systemctl --no-block start dp-reprobe.service"
   '';
 
   # The charger can change while asleep.
