@@ -500,8 +500,10 @@ with its failing test in `docs/investigations/ilmenite-hibernation-verification.
 - `systemd.services.btintel-pcie-sleep` unloads the Intel Bluetooth PCIe
   driver before any sleep and reloads it after. Without it the driver
   intermittently refused to enter D3 and the kernel rolled a hibernate back
-  after writing the image, leaving the laptop on. Upstream fix merged to
-  bluetooth-next on 2026-09-29, not in 6.18.49. Remove when the pin has it.
+  after writing the image, leaving the laptop on. The upstream fix is in
+  7.3.6 and later and will not reach 6.18.y; see the follow-ups. Since
+  2026-11-29 the reload runs in its own unit, `btintel-pcie-reload`, so a
+  reload that hangs no longer holds the next sleep (verification test 2f).
 - `zfs_arc_max` = 16 GiB. A 55 GB ARC made the image exceed the kernel's
   half-of-RAM ceiling and the one reclaim pass could not shed it. Reverses
   the bringup's "no ARC cap" non-goal.
@@ -540,5 +542,11 @@ period. Observe; revisit when a fixed systemd reaches the pin.
 - Track systemd issue #38193 (timer wake missed by the zero-timeout poll); drop
   the observation note from the verification doc when a fixed systemd is in
   the pin.
-- Remove `btintel-pcie-sleep` once the pin's kernel carries the btintel_pcie
-  PM fix merged to bluetooth-next on 2026-09-29.
+- Remove `btintel-pcie-sleep` and `btintel-pcie-reload` once the pin's kernel
+  is 7.3.6 or later (theonecfg issue #50). The fix is mainline 12997a385f71
+  "fix stale cache in set_dxstate fallback check" and 4f6ead67b93b "verify
+  and serialize D-state transitions", backported in 7.3.6. 6.18 has no
+  `btintel_pcie_set_dxstate`, so no 6.18.y will carry it. The move needs a ZFS
+  release that supports 7.3: 2.4.4 stops at 7.2, and OpenZFS master gained 7.3
+  support on 2026-10-26 without a release since (checked 2026-11-29). Kernel
+  bug: https://bugzilla.kernel.org/show_bug.cgi?id=221481.
