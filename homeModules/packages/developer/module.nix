@@ -27,6 +27,7 @@ in
       pkgs.bintools
       pkgs.curl
       pkgs.gh
+      pkgs.glab
       pkgs.grex
       pkgs.gron
       pkgs.htmlq

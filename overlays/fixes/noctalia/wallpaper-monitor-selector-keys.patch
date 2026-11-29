@@ -1,0 +1,636 @@
+From 84751d00d6615072a5abc19201fc9b14c699e0da Mon Sep 17 00:00:00 2001
+From: Daniel Baker <dan@djacu.dev>
+Date: Fri, 27 Nov 2026 20:25:00 -0800
+Subject: [PATCH] feat(wallpaper): match per-monitor wallpaper keys by monitor
+ identity
+
+A [wallpaper.monitors] key may now be a monitor selector, matched like
+bar and dock overrides, so a wallpaper follows its monitor when docking
+changes its connector name. An exact connector name still wins, and
+wallpapers are resolved again when a monitor's identity arrives after
+the monitor.
+
+Backported to v5.6.0 without the docs change: that page differs there.
+
+Assisted-by: Claude Code (claude-opus-5-5)
+---
+ src/app/application_services.cpp              |  4 +-
+ src/config/config_overrides.cpp               | 27 +++++++-
+ src/config/config_service.h                   |  9 ++-
+ src/shell/backdrop/backdrop.cpp               |  6 +-
+ .../desktop/desktop_widgets_controller.cpp    | 11 ++-
+ src/shell/desktop/desktop_widgets_host.cpp    |  3 +-
+ .../desktop/editor/desktop_widgets_editor.cpp | 12 +++-
+ src/shell/greeter/greeter_appearance_sync.cpp |  3 +-
+ src/shell/lockscreen/lock_screen.cpp          |  5 +-
+ src/shell/wallpaper/panel/wallpaper_panel.cpp |  8 ++-
+ src/shell/wallpaper/wallpaper.cpp             | 30 +++++++--
+ src/shell/wallpaper/wallpaper.h               |  1 +
+ src/shell/wallpaper/wallpaper_instance.h      |  2 +
+ tests/config_system_layer_test.cpp            | 14 ++--
+ tests/config_wallpaper_precedence_test.cpp    | 67 +++++++++++++++++--
+ 15 files changed, 163 insertions(+), 39 deletions(-)
+
+diff --git a/src/app/application_services.cpp b/src/app/application_services.cpp
+index 3e5240807..544500548 100644
+--- a/src/app/application_services.cpp
++++ b/src/app/application_services.cpp
+@@ -678,7 +678,9 @@ void Application::initStyleThemeAndWayland() {
+           .scale = out.scale,
+           .focused = out.output == focused,
+       });
+-      wallpaperPaths.insert_or_assign(out.connectorName, m_configService.getWallpaperPath(out.connectorName));
++      wallpaperPaths.insert_or_assign(
++          out.connectorName, m_configService.getWallpaperPath(out.connectorName, m_wayland.outputs())
++      );
+     }
+     m_scriptApi.setOutputs(std::move(infos));
+     m_scriptApi.setWallpaperPaths(std::move(wallpaperPaths));
+diff --git a/src/config/config_overrides.cpp b/src/config/config_overrides.cpp
+index 0c9435b9a..52fa79167 100644
+--- a/src/config/config_overrides.cpp
++++ b/src/config/config_overrides.cpp
+@@ -14,6 +14,7 @@
+ #include "theme/scheme.h"
+ #include "util/file_utils.h"
+ #include "util/string_utils.h"
++#include "wayland/wayland_connection.h"
+ 
+ #include <algorithm>
+ #include <exception>
+@@ -2232,7 +2233,8 @@ std::string ConfigService::fallbackWallpaperPath() const {
+   return path.string();
+ }
+ 
+-std::string ConfigService::getWallpaperPath(const std::string& connectorName) const {
++std::string
++ConfigService::getWallpaperPath(const std::string& connectorName, std::span<const WaylandOutput> outputs) const {
+   if (const std::string bundled = fallbackWallpaperPath(); !bundled.empty()) {
+     return bundled;
+   }
+@@ -2240,6 +2242,19 @@ std::string ConfigService::getWallpaperPath(const std::string& connectorName) co
+   if (it != m_monitorWallpaperPaths.end()) {
+     return it->second;
+   }
++  // As with bar monitor overrides, the first selector in key order that matches wins.
++  if (const auto output = std::ranges::find(outputs, connectorName, &WaylandOutput::connectorName);
++      output != outputs.end()) {
++    const std::pair<const std::string, std::string>* match = nullptr;
++    for (const auto& entry : m_monitorWallpaperPaths) {
++      if ((match == nullptr || entry.first < match->first) && outputMatchesSelector(entry.first, *output)) {
++        match = &entry;
++      }
++    }
++    if (match != nullptr) {
++      return match->second;
++    }
++  }
+   return m_defaultWallpaperPath;
+ }
+ 
+@@ -2284,6 +2299,16 @@ void ConfigService::setWallpaperChangeCallback(ChangeCallback callback) {
+   m_wallpaperChangeCallback = std::move(callback);
+ }
+ 
++void ConfigService::notifyWallpaperChanged() {
++  if (m_wallpaperBatchDepth > 0) {
++    m_wallpaperBatchDirty = true;
++    return;
++  }
++  if (m_wallpaperChangeCallback) {
++    m_wallpaperChangeCallback();
++  }
++}
++
+ void ConfigService::setWallpaperPath(const std::optional<std::string>& connectorName, const std::string& path) {
+   if (m_overridesPath.empty()) {
+     return;
+diff --git a/src/config/config_service.h b/src/config/config_service.h
+index 1597411ad..f48d075b5 100644
+--- a/src/config/config_service.h
++++ b/src/config/config_service.h
+@@ -13,6 +13,7 @@
+ #include <filesystem>
+ #include <functional>
+ #include <optional>
++#include <span>
+ #include <string>
+ #include <string_view>
+ #include <unordered_map>
+@@ -95,8 +96,9 @@ public:
+ 
+   void registerIpc(IpcService& ipc);
+ 
+-  // Persisted wallpaper paths (written to settings.toml, app-managed).
+-  std::string getWallpaperPath(const std::string& connectorName) const;
++  // Persisted wallpaper paths (written to settings.toml, app-managed). A monitor key is an exact
++  // connector name or a monitor selector; selectors match against the output in outputs.
++  std::string getWallpaperPath(const std::string& connectorName, std::span<const WaylandOutput> outputs) const;
+   const std::unordered_map<std::string, std::string>& monitorWallpaperPaths() const { return m_monitorWallpaperPaths; }
+   std::string getDefaultWallpaperPath() const;
+   // Last applied wallpaper, else default. Drives palette generation and template previews.
+@@ -105,6 +107,9 @@ public:
+   std::string getGreeterSyncWallpaperPath() const;
+   void setWallpaperPath(const std::optional<std::string>& connectorName, const std::string& path);
+   void setWallpaperChangeCallback(ChangeCallback callback);
++  // For a resolved wallpaper that changed without a settings write, such as when a monitor's
++  // identity arrives after the monitor and now matches a selector.
++  void notifyWallpaperChanged();
+ 
+   const std::vector<WallpaperFavorite>& wallpaperFavorites() const noexcept;
+   bool isWallpaperFavorite(std::string_view path) const;
+diff --git a/src/shell/backdrop/backdrop.cpp b/src/shell/backdrop/backdrop.cpp
+index 9090075cf..ec0e2d9e5 100644
+--- a/src/shell/backdrop/backdrop.cpp
++++ b/src/shell/backdrop/backdrop.cpp
+@@ -131,7 +131,7 @@ void Backdrop::onStateChange() {
+   kLog.info("state changed, checking wallpaper updates");
+ 
+   for (auto& inst : m_instances) {
+-    auto newPath = m_config->getWallpaperPath(inst->connectorName);
++    auto newPath = m_config->getWallpaperPath(inst->connectorName, m_wayland->outputs());
+     const std::string& targetPath = inst->pendingLease.empty() ? inst->currentPath : inst->pendingPath;
+     if (newPath.empty() || newPath == targetPath) {
+       continue;
+@@ -230,7 +230,7 @@ void Backdrop::syncInstances() {
+ }
+ 
+ void Backdrop::createInstance(const WaylandOutput& output) {
+-  auto wallpaperPath = m_config->getWallpaperPath(output.connectorName);
++  auto wallpaperPath = m_config->getWallpaperPath(output.connectorName, m_wayland->outputs());
+   kLog.info("creating on {} ({}), path={}", output.connectorName, output.description, wallpaperPath);
+ 
+   auto inst = std::make_unique<BackdropInstance>();
+@@ -265,7 +265,7 @@ void Backdrop::createInstance(const WaylandOutput& output) {
+     }
+     std::string path = instPtr->currentPath;
+     if (path.empty()) {
+-      path = m_config->getWallpaperPath(instPtr->connectorName);
++      path = m_config->getWallpaperPath(instPtr->connectorName, m_wayland->outputs());
+     }
+     if (!path.empty()) {
+       loadWallpaper(*instPtr, path);
+diff --git a/src/shell/desktop/desktop_widgets_controller.cpp b/src/shell/desktop/desktop_widgets_controller.cpp
+index 5aef3b45f..9510816de 100644
+--- a/src/shell/desktop/desktop_widgets_controller.cpp
++++ b/src/shell/desktop/desktop_widgets_controller.cpp
+@@ -12,6 +12,7 @@
+ #include <algorithm>
+ #include <charconv>
+ #include <limits>
++#include <span>
+ #include <unordered_set>
+ 
+ namespace {
+@@ -214,7 +215,7 @@ void DesktopWidgetsController::setWallpaperMask(
+     kLog.warn("rejected wallpaper mask for unknown output {}", outputName);
+     return;
+   }
+-  if (m_config == nullptr || m_config->getWallpaperPath(outputName) != mask->wallpaperPath) {
++  if (m_config == nullptr || m_config->getWallpaperPath(outputName, m_wayland->outputs()) != mask->wallpaperPath) {
+     kLog.warn("rejected wallpaper mask for stale wallpaper on {}", outputName);
+     return;
+   }
+@@ -247,8 +248,12 @@ void DesktopWidgetsController::pruneWallpaperMasks() {
+     syncWallpaperMasks();
+     return;
+   }
+-  const auto removed = std::erase_if(m_wallpaperMasks, [this](const auto& item) {
+-    return m_config->getWallpaperPath(item.first) != item.second.wallpaperPath;
++  std::span<const WaylandOutput> outputs;
++  if (m_wayland != nullptr) {
++    outputs = m_wayland->outputs();
++  }
++  const auto removed = std::erase_if(m_wallpaperMasks, [this, outputs](const auto& item) {
++    return m_config->getWallpaperPath(item.first, outputs) != item.second.wallpaperPath;
+   });
+   if (removed != 0) {
+     syncWallpaperMasks();
+diff --git a/src/shell/desktop/desktop_widgets_host.cpp b/src/shell/desktop/desktop_widgets_host.cpp
+index afbbce676..10f4da352 100644
+--- a/src/shell/desktop/desktop_widgets_host.cpp
++++ b/src/shell/desktop/desktop_widgets_host.cpp
+@@ -456,7 +456,8 @@ void DesktopWidgetsHost::updateWallpaperMask(DesktopWidgetInstance& instance) {
+   if (maskIt == m_wallpaperMasks.end()
+       || !maskIt->second.validated
+       || output == nullptr
+-      || m_config->getWallpaperPath(instance.effectiveOutputName) != maskIt->second.descriptor.wallpaperPath) {
++      || m_config->getWallpaperPath(instance.effectiveOutputName, m_wayland->outputs())
++          != maskIt->second.descriptor.wallpaperPath) {
+     applyWallpaperMask(instance, std::nullopt);
+     return;
+   }
+diff --git a/src/shell/desktop/editor/desktop_widgets_editor.cpp b/src/shell/desktop/editor/desktop_widgets_editor.cpp
+index 376c7492d..c91ea524e 100644
+--- a/src/shell/desktop/editor/desktop_widgets_editor.cpp
++++ b/src/shell/desktop/editor/desktop_widgets_editor.cpp
+@@ -44,6 +44,7 @@
+ #include <memory>
+ #include <numbers>
+ #include <ranges>
++#include <span>
+ #include <string>
+ #include <vector>
+ #include <xkbcommon/xkbcommon-keysyms.h>
+@@ -187,7 +188,8 @@ namespace {
+   }
+ 
+   bool lockscreenWallpaperDiffersFromDesktop(
+-      const DesktopWidgetsEditorProfile& profile, ConfigService* config, std::string_view connectorName
++      const DesktopWidgetsEditorProfile& profile, ConfigService* config, std::string_view connectorName,
++      std::span<const WaylandOutput> outputs
+   ) {
+     if (!profile.showLockscreenLoginPreview || config == nullptr) {
+       return false;
+@@ -196,7 +198,7 @@ namespace {
+     if (custom.empty()) {
+       return false;
+     }
+-    return custom != config->getWallpaperPath(std::string(connectorName));
++    return custom != config->getWallpaperPath(std::string(connectorName), outputs);
+   }
+ 
+   const WaylandOutput* outputAtGlobalPoint(const WaylandConnection& wayland, double globalX, double globalY) {
+@@ -674,7 +676,11 @@ void DesktopWidgetsEditor::rebuildScene(OverlaySurface& surface) {
+   surface.wallpaperPreviewActive = false;
+   surface.wallpaperPreviewPath.clear();
+ 
+-  if (lockscreenWallpaperDiffersFromDesktop(m_profile, m_config, surface.outputName)) {
++  std::span<const WaylandOutput> outputs;
++  if (m_wayland != nullptr) {
++    outputs = m_wayland->outputs();
++  }
++  if (lockscreenWallpaperDiffersFromDesktop(m_profile, m_config, surface.outputName, outputs)) {
+     surface.wallpaperPreviewActive = true;
+     surface.wallpaperPreviewPath = m_config->config().lockscreen.wallpaper;
+ 
+diff --git a/src/shell/greeter/greeter_appearance_sync.cpp b/src/shell/greeter/greeter_appearance_sync.cpp
+index 20bb73289..199c76ee7 100644
+--- a/src/shell/greeter/greeter_appearance_sync.cpp
++++ b/src/shell/greeter/greeter_appearance_sync.cpp
+@@ -246,7 +246,8 @@ namespace {
+   // Fallback single wallpaper when no per-output map is usable.
+   std::string resolveSyncWallpaperPath(const ConfigService& configService) {
+     if (const auto output = readGreeterConfiguredOutput(); output.has_value() && !output->empty()) {
+-      const std::string path = configService.getWallpaperPath(*output);
++      // No live outputs here, so only an exact connector key applies.
++      const std::string path = configService.getWallpaperPath(*output, {});
+       if (!path.empty()) {
+         return path;
+       }
+diff --git a/src/shell/lockscreen/lock_screen.cpp b/src/shell/lockscreen/lock_screen.cpp
+index 32fb894a7..133be4f8e 100644
+--- a/src/shell/lockscreen/lock_screen.cpp
++++ b/src/shell/lockscreen/lock_screen.cpp
+@@ -1276,7 +1276,10 @@ std::string LockScreen::wallpaperPathForOutput(const std::string& connectorName)
+   if (!config.wallpaper.enabled) {
+     return {};
+   }
+-  return m_configService->getWallpaperPath(connectorName);
++  if (m_wayland == nullptr) {
++    return m_configService->getWallpaperPath(connectorName, {});
++  }
++  return m_configService->getWallpaperPath(connectorName, m_wayland->outputs());
+ }
+ 
+ void LockScreen::applyWallpaperStyleToSurfaces() {
+diff --git a/src/shell/wallpaper/panel/wallpaper_panel.cpp b/src/shell/wallpaper/panel/wallpaper_panel.cpp
+index bedeedfda..98d91430c 100644
+--- a/src/shell/wallpaper/panel/wallpaper_panel.cpp
++++ b/src/shell/wallpaper/panel/wallpaper_panel.cpp
+@@ -1155,7 +1155,8 @@ std::string WallpaperPanel::currentWallpaperPathForSelection() const {
+   }
+ 
+   const auto& choice = m_monitorChoices[m_selectedMonitorIndex];
+-  return choice.connector.empty() ? m_config->getDefaultWallpaperPath() : m_config->getWallpaperPath(choice.connector);
++  return choice.connector.empty() ? m_config->getDefaultWallpaperPath()
++                                  : m_config->getWallpaperPath(choice.connector, m_wayland->outputs());
+ }
+ 
+ std::optional<Color> WallpaperPanel::selectedFillColor() const {
+@@ -1166,8 +1167,9 @@ std::optional<Color> WallpaperPanel::selectedFillColor() const {
+   const auto& wp = m_config->config().wallpaper;
+   const auto& choice = m_monitorChoices[m_selectedMonitorIndex];
+   Color sourceColor;
+-  const std::string currentPath =
+-      choice.connector.empty() ? m_config->getDefaultWallpaperPath() : m_config->getWallpaperPath(choice.connector);
++  const std::string currentPath = choice.connector.empty()
++      ? m_config->getDefaultWallpaperPath()
++      : m_config->getWallpaperPath(choice.connector, m_wayland->outputs());
+   if (parseColorWallpaperPath(currentPath, sourceColor)) {
+     return sourceColor;
+   }
+diff --git a/src/shell/wallpaper/wallpaper.cpp b/src/shell/wallpaper/wallpaper.cpp
+index 4d35882b7..a0dabbfa5 100644
+--- a/src/shell/wallpaper/wallpaper.cpp
++++ b/src/shell/wallpaper/wallpaper.cpp
+@@ -517,6 +517,13 @@ void Wallpaper::onOutputChange() {
+       }
+     }
+   }
++
++  // A monitor's make, model and serial can arrive after the monitor, and a selector key may match them.
++  if (std::ranges::any_of(m_instances, [this](const auto& inst) {
++        return wallpaperPathFor(inst->connectorName) != inst->resolvedPath;
++      })) {
++    m_config->notifyWallpaperChanged();
++  }
+ }
+ 
+ std::vector<WallpaperChange> Wallpaper::onStateChange() {
+@@ -526,7 +533,8 @@ std::vector<WallpaperChange> Wallpaper::onStateChange() {
+ 
+   std::vector<WallpaperChange> changes = std::exchange(m_pendingStartupChanges, {});
+   for (auto& inst : m_instances) {
+-    auto newPath = m_config->getWallpaperPath(inst->connectorName);
++    auto newPath = wallpaperPathFor(inst->connectorName);
++    inst->resolvedPath = newPath;
+     if (inst->surface == nullptr || inst->wallpaperNode == nullptr) {
+       continue;
+     }
+@@ -649,6 +657,13 @@ bool Wallpaper::isConnectorKnown(std::string_view connector) const {
+   });
+ }
+ 
++std::string Wallpaper::wallpaperPathFor(const std::string& connectorName) const {
++  if (m_wayland == nullptr) {
++    return m_config->getWallpaperPath(connectorName, {});
++  }
++  return m_config->getWallpaperPath(connectorName, m_wayland->outputs());
++}
++
+ void Wallpaper::applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath) {
+   const WaylandOutput* output = nullptr;
+   if (connector.has_value() && m_wayland != nullptr) {
+@@ -787,7 +802,7 @@ void Wallpaper::registerIpc(IpcService& ipc) {
+         if (const std::string error = validateOutputConnector(tokens[0]); !error.empty()) {
+           return error;
+         }
+-        std::string out = m_config->getWallpaperPath(tokens[0]);
++        std::string out = wallpaperPathFor(tokens[0]);
+         out.push_back('\n');
+         return out;
+       },
+@@ -978,7 +993,7 @@ void Wallpaper::applyStartupAutomation(std::int64_t secondStamp) {
+         continue;
+       }
+ 
+-      const std::string currentPath = m_config->getWallpaperPath(output.connectorName);
++      const std::string currentPath = wallpaperPathFor(output.connectorName);
+       const std::string picked = pickAutomationWallpaperPath(
+           automation, std::move(candidates), currentPath, outputShuffleScope(output.connectorName), dir
+       );
+@@ -1087,7 +1102,7 @@ void Wallpaper::runAutomation(std::int64_t secondStamp) {
+       if (candidates.empty()) {
+         continue;
+       }
+-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
++      const std::string currentPath = wallpaperPathFor(inst->connectorName);
+       const std::string picked = pickAutomationWallpaperPath(
+           automation, std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir
+       );
+@@ -1195,7 +1210,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
+     if (candidates.empty()) {
+       return SwitchOutcome::Unavailable;
+     }
+-    const std::string currentPath = m_config->getWallpaperPath(std::string(*connector));
++    const std::string currentPath = wallpaperPathFor(std::string(*connector));
+     const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(*connector), dir);
+     if (picked.empty() || picked == currentPath) {
+       return SwitchOutcome::NoChange;
+@@ -1231,7 +1246,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
+         continue;
+       }
+       sawCandidates = true;
+-      const std::string currentPath = m_config->getWallpaperPath(inst->connectorName);
++      const std::string currentPath = wallpaperPathFor(inst->connectorName);
+       const std::string picked = pick(std::move(candidates), currentPath, outputShuffleScope(inst->connectorName), dir);
+       if (picked.empty() || picked == currentPath) {
+         continue;
+@@ -1268,7 +1283,7 @@ Wallpaper::SwitchOutcome Wallpaper::switchWallpaperTo(PickWallpaper action, std:
+ }
+ 
+ void Wallpaper::createInstance(const WaylandOutput& output) {
+-  auto wallpaperPath = m_config->getWallpaperPath(output.connectorName);
++  auto wallpaperPath = wallpaperPathFor(output.connectorName);
+   kLog.info("creating on {} ({}), path={}", output.connectorName, output.description, wallpaperPath);
+ 
+   auto instance = std::make_unique<WallpaperInstance>();
+@@ -1277,6 +1292,7 @@ void Wallpaper::createInstance(const WaylandOutput& output) {
+   instance->scale = output.scale;
+   instance->connectorName = output.connectorName;
+   instance->description = output.description;
++  instance->resolvedPath = wallpaperPath;
+ 
+   auto surfaceConfig = LayerSurfaceConfig{
+       .nameSpace = "noctalia-wallpaper",
+diff --git a/src/shell/wallpaper/wallpaper.h b/src/shell/wallpaper/wallpaper.h
+index 3b3aec335..dfee09050 100644
+--- a/src/shell/wallpaper/wallpaper.h
++++ b/src/shell/wallpaper/wallpaper.h
+@@ -96,6 +96,7 @@ private:
+ 
+   const WallpaperInstance* currentInstance() const;
+   bool isConnectorKnown(std::string_view connector) const;
++  std::string wallpaperPathFor(const std::string& connectorName) const;
+   // Persist a resolved image path to a single connector, or to every connected
+   // output plus the default when no connector is given.
+   void applyResolvedWallpaper(const std::optional<std::string>& connector, const std::string& resolvedPath);
+diff --git a/src/shell/wallpaper/wallpaper_instance.h b/src/shell/wallpaper/wallpaper_instance.h
+index 3f30b021a..acdde42df 100644
+--- a/src/shell/wallpaper/wallpaper_instance.h
++++ b/src/shell/wallpaper/wallpaper_instance.h
+@@ -34,6 +34,8 @@ struct WallpaperInstance {
+   WallpaperNode* wallpaperNode = nullptr;
+ 
+   // Wallpaper state
++  // Path the config resolved for this output when last asked; onOutputChange() compares against it.
++  std::string resolvedPath;
+   std::string currentPath;
+   std::string pendingPath;
+   std::string queuedPath;
+diff --git a/tests/config_system_layer_test.cpp b/tests/config_system_layer_test.cpp
+index fe13e9d72..b5ef35fb8 100644
+--- a/tests/config_system_layer_test.cpp
++++ b/tests/config_system_layer_test.cpp
+@@ -60,7 +60,7 @@ namespace {
+     writeWallpaper(root.base("vendor") / "noctalia" / "10-vendor.toml", "/usr/share/backgrounds/vendor.png");
+ 
+     const ConfigService config;
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/usr/share/backgrounds/vendor.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/usr/share/backgrounds/vendor.png");
+     TEST_CHECK(!config.config().bars.empty());
+     TEST_CHECK(!config.config().idle.behaviors.empty());
+     TEST_CHECK(!config.config().shell.session.actions.empty());
+@@ -73,7 +73,7 @@ namespace {
+     writeWallpaper(root.base("vendor") / "noctalia" / "config.toml", "/vendor.png");
+ 
+     const ConfigService config;
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/admin.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/admin.png");
+   }
+ 
+   void checkRepeatedSystemBaseKeepsFirstPosition() {
+@@ -84,7 +84,7 @@ namespace {
+     writeWallpaper(root.base("vendor") / "noctalia" / "config.toml", "/vendor.png");
+ 
+     const ConfigService config;
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/admin.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/admin.png");
+   }
+ 
+   void checkUserAndSettingsOutrankSystem() {
+@@ -94,10 +94,10 @@ namespace {
+     writeWallpaper(root.userDir() / "config.toml", "/user.png");
+ 
+     ConfigService config;
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/user.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/user.png");
+     config.setWallpaperPath(std::nullopt, "/picked.png");
+     config.forceReload();
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/picked.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/picked.png");
+   }
+ 
+   void checkUserAutoloadOptOutKeepsSystemLayer() {
+@@ -109,7 +109,7 @@ namespace {
+ 
+     const ConfigService config;
+     TEST_CHECK(config.config().theme.mode == ThemeMode::Light);
+-    TEST_CHECK(config.getWallpaperPath("DP-1") != "/skipped.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) != "/skipped.png");
+   }
+ 
+   void checkUserDirListedAsSystemBaseKeepsUserPrecedence() {
+@@ -119,7 +119,7 @@ namespace {
+     writeWallpaper(root.userDir() / "config.toml", "/user.png");
+ 
+     const ConfigService config;
+-    TEST_CHECK(config.getWallpaperPath("DP-1") == "/user.png");
++    TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/user.png");
+   }
+ 
+ } // namespace
+diff --git a/tests/config_wallpaper_precedence_test.cpp b/tests/config_wallpaper_precedence_test.cpp
+index d691a7b73..6a2eaf605 100644
+--- a/tests/config_wallpaper_precedence_test.cpp
++++ b/tests/config_wallpaper_precedence_test.cpp
+@@ -2,6 +2,7 @@
+ #include "config/config_types.h"
+ #include "core/files/resource_paths.h"
+ #include "tests/test_check.h"
++#include "wayland/wayland_connection.h"
+ 
+ #include <cstdlib>
+ #include <filesystem>
+@@ -9,6 +10,8 @@
+ #include <optional>
+ #include <string>
+ #include <unistd.h>
++#include <utility>
++#include <vector>
+ 
+ namespace {
+ 
+@@ -27,7 +30,7 @@ namespace {
+     TEST_CHECK(std::filesystem::exists(bundled));
+     {
+       ConfigService config;
+-      TEST_CHECK(config.getWallpaperPath("DP-1") == bundled);
++      TEST_CHECK(config.getWallpaperPath("DP-1", {}) == bundled);
+       TEST_CHECK(config.markSetupWizardCompleted());
+       TEST_CHECK(config.getDefaultWallpaperPath() == bundled);
+       TEST_CHECK(config.getPaletteWallpaperPath() == bundled);
+@@ -38,16 +41,16 @@ namespace {
+     }
+     {
+       ConfigService config;
+-      TEST_CHECK(config.getWallpaperPath("DP-1") == bundled);
++      TEST_CHECK(config.getWallpaperPath("DP-1", {}) == bundled);
+       {
+         std::ofstream out(root / "config" / "noctalia" / "config.toml");
+         out << "[wallpaper.default]\npath = \"/tmp/declared.png\"\n";
+       }
+       config.forceReload();
+-      TEST_CHECK(config.getWallpaperPath("DP-1") == "/tmp/declared.png");
++      TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/tmp/declared.png");
+       config.setWallpaperPath(std::nullopt, "/tmp/picked.png");
+       config.forceReload();
+-      TEST_CHECK(config.getWallpaperPath("DP-1") == "/tmp/picked.png");
++      TEST_CHECK(config.getWallpaperPath("DP-1", {}) == "/tmp/picked.png");
+     }
+     {
+       ConfigService config;
+@@ -120,8 +123,59 @@ namespace {
+ 
+     config.setWallpaperPath("DP-9", "/tmp/dp9.png");
+     config.forceReload();
+-    TEST_CHECK(config.getWallpaperPath("DP-9") == "/tmp/dp9.png");
+-    TEST_CHECK(config.getWallpaperPath("DP-8") == "/tmp/picked.png");
++    TEST_CHECK(config.getWallpaperPath("DP-9", {}) == "/tmp/dp9.png");
++    TEST_CHECK(config.getWallpaperPath("DP-8", {}) == "/tmp/picked.png");
++
++    ::unsetenv("NOCTALIA_CONFIG_HOME");
++    ::unsetenv("NOCTALIA_STATE_HOME");
++    ::unsetenv("NOCTALIA_DATA_HOME");
++    std::filesystem::remove_all(root);
++  }
++
++  WaylandOutput makeOutput(std::string connectorName, std::string make, std::string serialNumber) {
++    WaylandOutput output;
++    output.connectorName = std::move(connectorName);
++    output.make = std::move(make);
++    output.serialNumber = std::move(serialNumber);
++    return output;
++  }
++
++  // A [wallpaper.monitors] key is an exact connector name or a monitor selector.
++  void checkMonitorKeysMatchSelectors() {
++    const std::filesystem::path root =
++        std::filesystem::temp_directory_path() / ("noctalia-wallpaper-selector-" + std::to_string(::getpid()));
++    std::filesystem::remove_all(root);
++    std::filesystem::create_directories(root / "config" / "noctalia");
++    std::filesystem::create_directories(root / "state" / "noctalia");
++    std::filesystem::create_directories(root / "data");
++    ::setenv("NOCTALIA_CONFIG_HOME", (root / "config").c_str(), 1);
++    ::setenv("NOCTALIA_STATE_HOME", (root / "state").c_str(), 1);
++    ::setenv("NOCTALIA_DATA_HOME", (root / "data").c_str(), 1);
++
++    {
++      std::ofstream out(root / "config" / "noctalia" / "config.toml", std::ios::trunc);
++      out << "[wallpaper.default]\npath = \"/tmp/default.png\"\n\n"
++             "[wallpaper.monitors.DP-1]\npath = \"/tmp/dp1.png\"\n\n"
++             "[wallpaper.monitors.Acme]\npath = \"/tmp/acme.png\"\n\n"
++             "[wallpaper.monitors.SERIAL2]\npath = \"/tmp/serial2.png\"\n\n"
++             "[wallpaper.monitors.SERIAL3]\npath = \"/tmp/serial3.png\"\n";
++    }
++    const std::vector<WaylandOutput> outputs = {
++        makeOutput("DP-1", "Acme", "SERIAL1"),
++        makeOutput("DP-2", "Acme", "SERIAL2"),
++        makeOutput("HDMI-A-1", "Other", "SERIAL3"),
++        makeOutput("DP-3", "Other", "SERIAL4"),
++    };
++
++    ConfigService config;
++    TEST_CHECK(config.getWallpaperPath("DP-1", outputs) == "/tmp/dp1.png");
++    TEST_CHECK(config.getWallpaperPath("DP-2", outputs) == "/tmp/acme.png");
++    TEST_CHECK(config.getWallpaperPath("HDMI-A-1", outputs) == "/tmp/serial3.png");
++    TEST_CHECK(config.getWallpaperPath("DP-3", outputs) == "/tmp/default.png");
++    TEST_CHECK(config.getWallpaperPath("HDMI-A-1", {}) == "/tmp/default.png");
++
++    config.setWallpaperPath("HDMI-A-1", "/tmp/picked.png");
++    TEST_CHECK(config.getWallpaperPath("HDMI-A-1", outputs) == "/tmp/picked.png");
+ 
+     ::unsetenv("NOCTALIA_CONFIG_HOME");
+     ::unsetenv("NOCTALIA_STATE_HOME");
+@@ -250,6 +304,7 @@ int main(int argc, char** argv) {
+   checkBundledWallpaperRemainsFallback();
+   checkConfigSurvivesFirstSidecarWrite();
+   checkSidecarPathOutranksConfigFilePath();
++  checkMonitorKeysMatchSelectors();
+   checkDirectoryExpandsEnvVars();
+   checkFavoriteThemeModeOverride();
+   checkFavoriteKeepsConfiguredPathOnSave();
+-- 
+2.56.0
+

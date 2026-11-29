@@ -1,0 +1,46 @@
+Subject: [PATCH] usb: xhci: don't wake on disconnect of built-in devices
+
+When the root hub is enabled for wakeup, xhci_bus_suspend() enables wake
+on disconnect on every port that has a device attached. On a Framework
+Laptop 13 Pro (Intel Core Ultra Series 3), the built-in webcam drops off
+USB during every suspend-to-idle, so with root hub wakeup enabled each
+suspend ends at once and the system cannot sleep.
+
+Nobody unplugs a built-in device, so its disconnect is no reason to wake
+up. Leave wake on disconnect off on ports whose device the hub driver
+marks as fixed (DEVICE_FIXED, from the ACPI connect type or the hub
+descriptor). Wake on connect and on over-current are unchanged, and so is
+wake on disconnect for every other device.
+
+This also applies to runtime suspend of the root hub. It has to: a root
+hub that is runtime suspended when the system suspends keeps the wake
+settings it was suspended with. A built-in device that disconnects while
+the controller is runtime suspended is noticed at the next resume.
+
+---
+ drivers/usb/host/xhci-hub.c |   12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+--- a/drivers/usb/host/xhci-hub.c
++++ b/drivers/usb/host/xhci-hub.c
+@@ -1794,8 +1794,20 @@ retry:
+ 		 */
+ 		if (wake_enabled) {
+ 			if (t1 & PORT_CONNECT) {
++				struct usb_device *udev;
++
+ 				t2 |= PORT_WKOC_E | PORT_WKDISC_E;
+ 				t2 &= ~PORT_WKCONN_E;
++				/*
++				 * The user does not unplug a built-in device,
++				 * and some platforms switch such devices off
++				 * while suspended, so its disconnect is no
++				 * reason to wake up.
++				 */
++				udev = usb_hub_find_child(hcd->self.root_hub,
++							  port_index + 1);
++				if (udev && udev->dev.removable == DEVICE_FIXED)
++					t2 &= ~PORT_WKDISC_E;
+ 			} else {
+ 				t2 |= PORT_WKOC_E | PORT_WKCONN_E;
+ 				t2 &= ~PORT_WKDISC_E;

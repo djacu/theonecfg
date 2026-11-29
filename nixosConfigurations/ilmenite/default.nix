@@ -17,6 +17,7 @@ inputs: {
         ./hardware.nix
         ./hibernation.nix
         ./impermanence.nix
+        ./power.nix
 
         theonecfg.nixosHardware.framework-intel-core-ultra-series3
       ];
@@ -69,8 +70,11 @@ inputs: {
         users.mutableUsers = false;
         users.users.root.hashedPassword = "$6$efX.JpKjAey2jrYG$kOt..AuFrPPIVTDncVj7vNkIo4MR/9mYG2SaDV2xpSNDEmk8DRxVNmuMI6hcW.CmD6ZDqdIKCj2MAyHnIdrkl/";
 
+        theonecfg.hardware.level1techs-usbc-dp14-kvm.enable = true;
         theonecfg.profiles.common.enable = true;
         theonecfg.profiles.desktop.enable = true;
+        theonecfg.desktops.plasma.enable = false;
+        theonecfg.desktops.niri.enable = true;
 
         theonecfg.users.djacu.enable = true;
         users.users.djacu.hashedPassword = "$6$2rwKYZ9BS2cMhZgH$8gq493fkRqJbunY3BnnGTe9Xq4VTEV5u9acyeAEpFZ6yZ1IM9bIkIsHQm3E2l7oHj0NzZw9FdlEEGGK25YMan/";
