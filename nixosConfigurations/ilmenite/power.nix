@@ -48,9 +48,11 @@
     # Let a keyboard behind a hub (the KVM, a dock) wake the laptop: hubs start
     # with wakeup off and do not pass on its signal. Root hubs stay off: arming
     # one also arms wake on disconnect, and the webcam drops off USB in s2idle,
-    # so every suspend would end at once. "bind", because power/wakeup appears
-    # only once the device is configured, after "add".
-    ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", ATTR{devpath}!="0", ATTR{power/wakeup}="enabled"
+    # so every suspend would end at once. Hubs present at boot are bound in the
+    # initrd, before these rules load, and coldplug replays only "add"; a hub
+    # plugged in later gets power/wakeup only once configured, after "add",
+    # hence "bind" too.
+    ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", ATTR{devpath}!="0", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
   '';
 
   # The charger can change while asleep.
