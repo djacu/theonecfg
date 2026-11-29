@@ -1,6 +1,6 @@
 # Suspend-then-hibernate for ilmenite. Design and verified facts:
 # docs/plans/completed/ilmenite-hibernation.md.
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   # The ZFS module puts `nohibernate` on the kernel command line unless this
   # is set, and asserts that the root pool is not force-imported: a forced
@@ -48,21 +48,48 @@
   # Intel Bluetooth over PCIe (btintel_pcie) intermittently refuses to enter
   # D3 from its sleep callbacks on this controller; the kernel then rolls a
   # hibernate back after the image is written and the laptop stays on
-  # (verification test 2a). The upstream fix was merged to bluetooth-next on
-  # 2026-09-29 and is not in 6.18.64 either. Until the pin carries it, unload the
-  # module before every sleep and reload it after. The unit follows
-  # sleep.target's documented pattern: started before the target, stopped
-  # when the target is torn down after resume, so ExecStop is the reload.
+  # (verification test 2a). So unload the module before every sleep and
+  # reload it after. The unit follows sleep.target's documented pattern:
+  # started before the target, stopped when the target is torn down after
+  # resume.
+  #
+  # The stop only queues the reload, which runs in its own unit. On 6.18 the
+  # reload's probe can oops and then never return, and that modprobe cannot
+  # be killed. When the reload was this unit's ExecStop, the unit stayed in
+  # "stopping" and held the next sleep for 13 minutes (verification test 2f).
+  # Now a hung reload shows as a failed btintel-pcie-reload and each later
+  # sleep attempt fails within about a minute. After a hang, sleep and
+  # Bluetooth still need a reboot: the freezer cannot freeze the stuck
+  # modprobe.
+  #
+  # The D3 fix is mainline 12997a385f71 and 4f6ead67b93b, backported in
+  # 7.3.6. 6.18 lacks the code they change, so no 6.18.y will carry it.
+  # Remove both units once the pin's kernel is 7.3.6 or later, which needs a
+  # ZFS release that supports 7.3; 2.4.4 stops at 7.2.
   systemd.services.btintel-pcie-sleep = {
     description = "Unload btintel_pcie around sleep";
     wantedBy = [ "sleep.target" ];
     before = [ "sleep.target" ];
+    # Lets a reload still running from the last resume finish first.
+    after = [ "btintel-pcie-reload.service" ];
     unitConfig.StopWhenUnneeded = true;
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = "${pkgs.kmod}/bin/modprobe -r btintel_pcie";
-      ExecStop = "${pkgs.kmod}/bin/modprobe btintel_pcie";
+      ExecStop = "${config.systemd.package}/bin/systemctl --no-block start btintel-pcie-reload.service";
+      TimeoutStartSec = "15s";
+      TimeoutStopSec = "5s";
+    };
+  };
+
+  systemd.services.btintel-pcie-reload = {
+    description = "Reload btintel_pcie after sleep";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.kmod}/bin/modprobe btintel_pcie";
+      TimeoutStartSec = "15s";
+      TimeoutStopSec = "5s";
     };
   };
 

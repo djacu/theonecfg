@@ -26,8 +26,9 @@ inputs: {
         system.stateVersion = "26.05";
 
         # On a kernel bump, revisit the two workarounds in hibernation.nix:
-        # whether the kernel now carries the btintel_pcie sleep fix, and the
-        # udevadm monitor check described above the ACAD udev rule.
+        # whether the kernel now carries the btintel_pcie sleep fix (7.3.6 or
+        # later, no 6.18.y), and the udevadm monitor check described above the
+        # ACAD udev rule.
         boot.kernelPackages = pkgs.linuxPackages_6_18;
         boot.loader.systemd-boot.enable = true;
         boot.loader.efi.canTouchEfiVariables = true;
