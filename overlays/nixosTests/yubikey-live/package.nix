@@ -5,8 +5,7 @@
   drduh-yubikey-guide,
   gawk,
   gnupg,
-  testers,
-  theonecfgModulesPath,
+  runTheonecfgNixOSTest,
   writeShellApplication,
 }:
 let
@@ -112,22 +111,12 @@ let
   };
 
 in
-testers.runNixOSTest {
+runTheonecfgNixOSTest {
   name = "yubikey-live";
 
   nodes.machine =
     { ... }:
     {
-      # The flake's default NixOS module sets nixpkgs.overlays, which the test
-      # framework makes read-only, and its user modules need the theonecfg
-      # registry. The two profiles below need neither, so they are imported
-      # by path and the node keeps the framework's pkgs, which already carry
-      # this repo's overlays.
-      imports = [
-        "${theonecfgModulesPath}/profiles/common/module.nix"
-        "${theonecfgModulesPath}/profiles/yubikey-live/module.nix"
-      ];
-
       networking.hostName = "uraninite";
       theonecfg.profiles.yubikey-live.enable = true;
 
