@@ -56,6 +56,16 @@ in
             // niri's own handling calls a plain suspend, which never
             // hibernates. logind handles the key instead.
             disable-power-key-handling
+
+            // Disable the touchpad while typing, so a resting palm does
+            // not tap. Pointing device sections are not merged across
+            // includes, so tap and natural-scroll from niri's default
+            // config are restated here.
+            touchpad {
+                tap
+                dwt
+                natural-scroll
+            }
         }
 
         cursor {
