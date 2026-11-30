@@ -1,0 +1,40 @@
+From: ChunAn Wu <an.wu@canonical.com>
+Date: Tue, 13 Oct 2026 20:52:41 +0800
+Subject: [PATCH v2] Bluetooth: btintel_pcie: guard debug dump before hdev setup
+
+An MSI-X interrupt can reach the debug-dump helper before
+btintel_pcie_setup_hdev() initializes data->hdev. The helper then
+passes NULL to hci_get_drvdata() and crashes the interrupt thread.
+
+Return early when hdev is not available. This covers the GP1 and GP0
+error paths while leaving interrupt handling unchanged.
+
+Fixes: 190377500fde ("Bluetooth: btintel_pcie: Dump debug registers on error")
+Cc: stable@vger.kernel.org
+Signed-off-by: ChunAn Wu <an.wu@canonical.com>
+Link: https://lore.kernel.org/linux-bluetooth/20261013125241.1230408-1-an.wu@canonical.com/
+---
+ drivers/bluetooth/btintel_pcie.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+--- a/drivers/bluetooth/btintel_pcie.c
++++ b/drivers/bluetooth/btintel_pcie.c
+@@ -257,12 +257,17 @@ static void btintel_pcie_prepare_tx(stru
+ 
+ static inline void btintel_pcie_dump_debug_registers(struct hci_dev *hdev)
+ {
+-	struct btintel_pcie_data *data = hci_get_drvdata(hdev);
++	struct btintel_pcie_data *data;
+ 	u16 cr_hia, cr_tia;
+ 	u32 reg, mbox_reg;
+ 	struct sk_buff *skb;
+ 	u8 buf[80];
+ 
++	if (!hdev)
++		return;
++
++	data = hci_get_drvdata(hdev);
++
+ 	skb = alloc_skb(1024, GFP_ATOMIC);
+ 	if (!skb)
+ 		return;

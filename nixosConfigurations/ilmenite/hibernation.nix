@@ -54,13 +54,14 @@
   # resume.
   #
   # The stop only queues the reload, which runs in its own unit. On 6.18 the
-  # reload's probe can oops and then never return, and that modprobe cannot
-  # be killed. When the reload was this unit's ExecStop, the unit stayed in
-  # "stopping" and held the next sleep for 13 minutes (verification test 2f).
-  # Now a hung reload shows as a failed btintel-pcie-reload and each later
-  # sleep attempt fails within about a minute. After a hang, sleep and
-  # Bluetooth still need a reboot: the freezer cannot freeze the stuck
-  # modprobe.
+  # reload's probe oopsed once and then never returned, and that modprobe
+  # could not be killed. When the reload was this unit's ExecStop, the unit
+  # stayed in "stopping" and held the next sleep for 13 minutes (verification
+  # test 2f). The oops is patched in overlays/fixes/linux-btintel-pcie-null-hdev.
+  # Should a reload hang for another reason, it shows as a failed
+  # btintel-pcie-reload and each later sleep attempt fails within about a
+  # minute; sleep and Bluetooth then need a reboot, since the freezer cannot
+  # freeze the stuck modprobe.
   #
   # The D3 fix is mainline 12997a385f71 and 4f6ead67b93b, backported in
   # 7.3.6. 6.18 lacks the code they change, so no 6.18.y will carry it.
