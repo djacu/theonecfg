@@ -14,6 +14,10 @@ let
     map
     ;
 
+  inherit (lib.modules)
+    mkForce
+    ;
+
   inherit (lib.trivial)
     pipe
     ;
@@ -27,14 +31,14 @@ let
     genAttrs' (getDirectoryNames ./${host}) (user: {
       name = host + "-" + user;
       value = inputs.home-manager.lib.homeManagerConfiguration {
-        pkgs = import inputs.nixpkgs {
-          # Every home is x86_64 today. This has to become a per-host value
-          # when an aarch64-linux host is added.
-          system = "x86_64-linux";
-          overlays = [ inputs.self.overlays.default ];
-        };
+        # Every home is x86_64 today. This has to become a per-host value
+        # when an aarch64-linux host is added.
+        pkgs = inputs.self.legacyPackages.x86_64-linux;
         modules = [
           inputs.self.homeModules.${user}
+          # Standalone home-manager would otherwise import nixpkgs again from
+          # pkgs.path.
+          { _module.args.pkgs = mkForce inputs.self.legacyPackages.x86_64-linux; }
           ./${host}/${user}
         ];
         extraSpecialArgs = {

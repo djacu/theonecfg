@@ -23,8 +23,6 @@ in
 
   config = mkIf cfg.enable {
 
-    nixpkgs.config.allowUnfree = true;
-
     programs.claude-code = {
 
       enable = true;
