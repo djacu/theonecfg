@@ -63,6 +63,11 @@ in
       recommendedServices.enable = true;
     };
 
+    # Noctalia's USB Manager plugin, enabled in the home module, mounts,
+    # unlocks and ejects drives through udisks2. home-manager cannot enable a
+    # system service, so it is enabled here.
+    services.udisks2.enable = true;
+
     services.displayManager.noctalia-greeter = {
       enable = true;
       cursorTheme.package = pkgs.adwaita-icon-theme;
@@ -78,7 +83,6 @@ in
 
     # Plasma's module used to turn these on.
     services.libinput.enable = true;
-    services.udisks2.enable = true;
     services.fwupd.enable = true;
     programs.dconf.enable = true;
     programs.gdk-pixbuf.modulePackages = [ pkgs.librsvg ];
