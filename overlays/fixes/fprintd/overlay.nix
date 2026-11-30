@@ -20,6 +20,7 @@ in
           # module gets "ignore-lid". Code and man page of
           # https://gitlab.freedesktop.org/libfprint/fprintd/-/merge_requests/256
           # (open); its test changes need test code newer than 1.94.5.
+          # pkgs.theonecfgNixosTests.fprintd-lid exercises it.
           ./pam-skip-fingerprint-when-lid-closed.patch
         ];
       });
