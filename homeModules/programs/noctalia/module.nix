@@ -70,6 +70,24 @@ in
       worldClock.enable = mkEnableOption "the World Clock plugin" // {
         default = true;
       };
+      keybindCheatsheet.enable = mkEnableOption "the Keybind Cheatsheet community plugin" // {
+        default = true;
+      };
+      shareDnd.enable = mkEnableOption "the ShareDND community plugin" // {
+        default = true;
+      };
+      niriDisplays.enable = mkEnableOption "the Niri Displays community plugin" // {
+        default = true;
+      };
+      usbManager.enable = mkEnableOption "the USB Manager community plugin" // {
+        default = true;
+      };
+      caffeinatePlus.enable = mkEnableOption "the Caffeinate Plus community plugin" // {
+        default = true;
+      };
+      nixSearch.enable = mkEnableOption "the Nix Search community plugin" // {
+        default = true;
+      };
     };
     templates = {
       qt.enable = mkEnableOption "Noctalia's colours in Qt apps, through qt5ct" // {
@@ -112,7 +130,8 @@ in
           # Each plugin block below declares its own pinned local source, and
           # declaring any source replaces those defaults. auto_update guards
           # against a GitHub source being added back from the GUI. Bump the
-          # plugins through the noctalia-dev-official-plugins package.
+          # plugins through the noctalia-dev-official-plugins and
+          # noctalia-dev-community-plugins packages.
           plugins.auto_update = "none";
 
           # Noctalia runs as a systemd user service, and apps started from its
@@ -302,6 +321,99 @@ in
         );
       }
     )
+
+    # A searchable list of niri's key bindings, read from niri's config and
+    # the files it includes. It takes the key of niri's own hotkey overlay.
+    (mkIf cfg.plugins.keybindCheatsheet.enable {
+      programs.noctalia.settings.plugins = {
+        source = [
+          (pluginSource "keybind-cheatsheet" pkgs.noctalia-community-plugin-keybind-cheatsheet)
+        ];
+        enabled = [ "kenn/keybind-cheatsheet" ];
+      };
+      wayland.windowManager.niri.extraConfig = mkIf niriEnabled (
+        niriBinds "keybind-cheatsheet" ''
+          Mod+Shift+Slash repeat=false hotkey-overlay-title="Show Key Bindings: Noctalia" { spawn "noctalia" "msg" "panel-toggle" "kenn/keybind-cheatsheet:cheatsheet"; }
+        ''
+      );
+    })
+
+    # Turns Do Not Disturb on while niri is screencasting. No panel or key.
+    (mkIf cfg.plugins.shareDnd.enable {
+      programs.noctalia.settings.plugins = {
+        source = [ (pluginSource "sharednd" pkgs.noctalia-community-plugin-sharednd) ];
+        enabled = [ "whyoolw/sharednd" ];
+      };
+    })
+
+    # Changes outputs through `niri msg output`. niri keeps such a change
+    # until the output settings in its config next change, and the plugin
+    # writes nothing to the config.
+    (mkIf cfg.plugins.niriDisplays.enable {
+      programs.noctalia.settings.plugins = {
+        source = [ (pluginSource "niri-displays" pkgs.noctalia-community-plugin-niri-displays) ];
+        enabled = [ "raycursive/niri-displays" ];
+      };
+      wayland.windowManager.niri.extraConfig = mkIf niriEnabled (
+        niriBinds "niri-displays" ''
+          Mod+Alt+D repeat=false hotkey-overlay-title="Toggle Displays: Noctalia" { spawn "noctalia" "msg" "panel-toggle" "raycursive/niri-displays:panel"; }
+        ''
+      );
+    })
+
+    # Mounts, unlocks and ejects through the udisks2 system service, which
+    # nixosModules/desktops/niri enables: home-manager cannot. glib is for
+    # gdbus, which the plugin ejects with.
+    (mkIf cfg.plugins.usbManager.enable {
+      programs.noctalia.settings.plugins = {
+        source = [ (pluginSource "usb-manager" pkgs.noctalia-community-plugin-usb-manager) ];
+        enabled = [ "rylos/usb-manager" ];
+      };
+      home.packages = [
+        pkgs.udisks
+        pkgs.glib
+        pkgs.xdg-utils
+      ];
+      wayland.windowManager.niri.extraConfig = mkIf niriEnabled (
+        niriBinds "usb-manager" ''
+          Mod+Alt+U repeat=false hotkey-overlay-title="Toggle USB Drives: Noctalia" { spawn "noctalia" "msg" "panel-toggle" "rylos/usb-manager:panel"; }
+        ''
+      );
+    })
+
+    # Drives Noctalia's built-in keep-awake and adds timers and an auto-off
+    # when the screen locks.
+    (mkIf cfg.plugins.caffeinatePlus.enable {
+      programs.noctalia.settings.plugins = {
+        source = [ (pluginSource "caffeinate-plus" pkgs.noctalia-community-plugin-caffeinate-plus) ];
+        enabled = [ "jonfriesen/caffeinate-plus" ];
+      };
+      # niri includes are positional: a later bind replaces an earlier one.
+      # The niri module binds Mod+P to the built-in keep-awake in the main
+      # file, after the other plugin includes, so this one goes last.
+      wayland.windowManager.niri.extraConfig = mkIf niriEnabled (
+        mkAfter (
+          niriBinds "caffeinate-plus" ''
+            Mod+P repeat=false hotkey-overlay-title="Toggle Keep-Awake: Noctalia" { spawn "noctalia" "msg" "plugin" "jonfriesen/caffeinate-plus:service" "all" "toggle"; }
+            Mod+Alt+P repeat=false hotkey-overlay-title="Keep-Awake Timers: Noctalia" { spawn "noctalia" "msg" "panel-toggle" "jonfriesen/caffeinate-plus:panel"; }
+          ''
+        )
+      );
+    })
+
+    # /nix in the launcher. nix-search-tv downloads its own index of the
+    # latest unstable channels, so results are not from this flake's pin.
+    (mkIf cfg.plugins.nixSearch.enable {
+      programs.noctalia.settings.plugins = {
+        source = [ (pluginSource "nix-search" pkgs.noctalia-community-plugin-nix-search) ];
+        enabled = [ "knyrps/nix-search" ];
+      };
+      home.packages = [
+        pkgs.nix-search-tv
+        pkgs.fzf
+        pkgs.xdg-utils
+      ];
+    })
 
     # Noctalia's built-in "qt" template writes its palette as a qt5ct and a
     # qt6ct colour scheme. The qt5ct platform theme applies it to Qt 5 apps,
