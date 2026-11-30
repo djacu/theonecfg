@@ -27,10 +27,7 @@ in
 
 genAttrs (getDirectoryNames ./.) (
   host:
-  let
-    hostInfo = import ./${host} inputs;
-  in
-  hostInfo.release.nixpkgs.lib.nixosSystem {
+  inputs.nixpkgs-unstable.lib.nixosSystem {
     modules = [
       (
         { config, ... }:
@@ -45,7 +42,7 @@ genAttrs (getDirectoryNames ./.) (
         }
       )
       inputs.self.nixosModules.default
-      hostInfo.modules
+      ./${host}
     ];
 
     specialArgs = {
