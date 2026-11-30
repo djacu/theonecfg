@@ -47,6 +47,8 @@ A new directory must be `git add`ed before any jobset sees it.
 ### legacyPackages
 
 A nixpkgs package set with `theonecfg` overlays applied.
+Every host and home uses it as its package set.
+Its nixpkgs config, including the list of allowed unfree packages, is in `legacyPackages/config.nix`.
 
 ### nixosConfigurations
 
@@ -66,7 +68,7 @@ Package sources live here, one subdirectory per overlay, each spelled like the o
 `nixosTests/` holds the VM tests, exposed as `pkgs.theonecfgNixosTests.<name>`;
 `fixes/` holds `overlay.nix` files amending upstream packages;
 `inputOverlays/` holds one `overlay.nix` per flake input that ships packages.
-Currently used in `legacyPackages`, `nixosModules`, `homeConfigurations`, and `hydra-jobs/common.nix`.
+Currently used in `legacyPackages` and `hydra-jobs/common.nix`.
 
 ## hosts
 
