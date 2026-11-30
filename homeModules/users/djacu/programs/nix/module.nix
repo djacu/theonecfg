@@ -2,12 +2,19 @@
   config,
   lib,
   pkgs,
-  theonecfg,
   ...
 }:
 let
 
   cfg = config.theonecfg.users.djacu;
+
+  # The store path of the nixpkgs input. Interpolating pkgs.path would copy
+  # nixpkgs into the store again, and toString would drop the string context
+  # that keeps the source in the home's closure.
+  nixpkgsPath = builtins.path {
+    path = pkgs.path;
+    name = "source";
+  };
 
 in
 {
@@ -17,9 +24,12 @@ in
   config = lib.mkIf (cfg.enable && cfg.programs.nix.enable) {
     nix = {
       package = pkgs.nix;
-      registry.nixpkgs.flake = theonecfg.release.nixpkgs;
+      registry.nixpkgs.to = {
+        type = "path";
+        path = nixpkgsPath;
+      };
       settings = {
-        nix-path = [ "nixpkgs=${theonecfg.release.nixpkgs}" ];
+        nix-path = [ "nixpkgs=${nixpkgsPath}" ];
         experimental-features = [
           "nix-command"
           "flakes"
