@@ -44,10 +44,11 @@ fprintd lid patch. Each gets its own design.
 1. `legacyPackages` allows exactly the unfree packages in use, by name.
 1. The Hydra package set allows the same unfree packages as `legacyPackages`,
    from one shared definition.
-1. No host changes: all seven system derivations are the same before and
-   after. The five homes change in one file only, the user flake registry,
-   whose `nixpkgs` entry loses its `rev`, `narHash` and `lastModified` fields
-   (see "The djacu nix module").
+1. Hosts and homes change only in two known, accepted ways (owner's
+   decisions). Every host's system changes in one sentence of the NixOS
+   manual (see "The scratch test"). The five homes change in one file, the
+   user flake registry, whose `nixpkgs` entry loses its `rev`, `narHash` and
+   `lastModified` fields (see "The djacu nix module").
 
 ## Non-goals
 
@@ -71,9 +72,9 @@ fprintd lid patch. Each gets its own design.
 
 ## Anti-goals
 
-- A change to any deployed system, or to a home beyond the registry entry
-  named in goal 7. If a derivation differs in any other way, stop and bring
-  the difference to the owner; do not accept it as "close enough".
+- A change to a host or a home beyond the two named in goal 7. If a
+  derivation differs in any other way, stop and bring the difference to the
+  owner; do not accept it as "close enough".
 - A moved pin. Renaming an input must not re-resolve it to a newer revision.
 - A second import of nixpkgs by NixOS or home-manager in the evaluation of a
   host or a home. The nixvimcfg package above is the one exception, and the
@@ -188,11 +189,14 @@ Rename `nixpkgs-unstable` to `nixpkgs` and `home-manager-unstable` to
 `home-manager` in `flake.nix`, including the four `follows` lines, and update
 `legacyPackages/default.nix`, `hydra-jobs/common.nix` and the two runbooks.
 
-`flake.lock` must end with the same locked `rev` and `narHash` for every node
-that exists before and after. A renamed input is a new input to Nix, so a plain
-re-lock would fetch the current head of each branch. How the lock is carried
-over is left to the builder; the check is a comparison of every locked
-revision before and after.
+`flake.lock` must end with the same locked `rev` and `narHash` for every
+input. A renamed input is a new input to Nix, so a plain re-lock would fetch
+the current head of each branch. Carry the lock over by hand: in `flake.lock`,
+rename the two keys in the root node's `inputs` and the first element of every
+`follows` path that names them, and leave everything else alone. In the
+scratch test `nix flake lock --offline` then accepted the file without
+changing it. The node labels inside the lock keep their old names until Nix
+next rewrites the file, which is harmless.
 
 ### The djacu nix module
 
@@ -255,6 +259,11 @@ Each `nixosConfigurations/<host>/default.nix` becomes the module that is the
 value of `modules` today: the `inputs:` wrapper, `release` and the `modules =`
 key go. `nixpkgs.hostPlatform` is removed from each `default.nix` and each
 `hardware.nix`.
+
+The five physical hosts set `boot.kernelPackages = pkgs.linuxPackages_6_18`.
+That name is a nixpkgs alias and does not exist in `legacyPackages`, which has
+`allowAliases = false`. It becomes `pkgs.linuxKernel.packages.linux_6_18`,
+which is the same package set.
 
 `nixosConfigurations/default.nix` calls `inputs.nixpkgs.lib.nixosSystem` with:
 
@@ -329,12 +338,40 @@ Before the first change, on main, record:
   root (`nixpkgs`, `disko/nixpkgs`, `nixvimcfg/nixvim/nixpkgs`, ...).
 
 After every commit, all of these evaluate and are the same as recorded, with
-one planned exception. The commit that changes the djacu nix module changes
-all five home activation derivations. For that commit, show that the homes
-differ only in the registry file (for example with `nix-diff`, or by comparing
-`config.nix.registry` and `config.nix.settings` before and after), that the
-`nixpkgs` entry lost exactly `rev`, `narHash` and `lastModified`, and that
-`nix-path` is unchanged. Then record the new home derivations as the baseline.
+two planned exceptions.
+
+- The commit that changes the djacu nix module changes all five home
+  activation derivations. Show that `registry.json` is the only root cause,
+  that the `nixpkgs` entry lost exactly `rev`, `narHash` and `lastModified`,
+  and that `nix-path` is unchanged. Then record the new home derivations.
+- The commit that puts the hosts on the read-only module changes all seven
+  system derivations, uraninite's ISO and test-vm's VM. Show for each that the
+  manual's `options.json` is the only root cause and that the only difference
+  in it is the type text of `virtualisation.host.pkgs`. Then record the new
+  derivations.
+
+A root cause is a derivation that is only in the new closure and whose direct
+inputs are all shared with the old one.
+
+### The scratch test
+
+Before the plan was written, the whole change was applied roughly to a scratch
+copy of the repository at `fb3f770` and every item above was compared with the
+branch. A control run on an unmodified copy matched the branch for the two
+hosts checked, test-vm and uraninite.
+
+- All five homes differed, with `registry.json` as the only root cause.
+- The yubikey-live test and every pin were identical.
+- Five hosts failed to evaluate on `pkgs.linuxPackages_6_18` (see "Hosts").
+- With that fixed, every host differed, with one root cause each: the manual's
+  `options.json`. In it, one field of one option differs. The type of
+  `virtualisation.host.pkgs` is copied from `nixpkgs.pkgs`; the normal nixpkgs
+  module describes it as "An evaluation of Nixpkgs; the top level attribute set
+  of packages" and the read-only module as "Nixpkgs package set". Between 15
+  and 29 derivations per item follow from it (the manual, the system path and
+  what depends on them). Kernel, packages and services are the same.
+
+The owner accepted this difference in order to keep the read-only module.
 
 The lock has to be compared by input path, not by node name. `flake.lock`
 already has nodes named `nixpkgs` and `home-manager`, which belong to
@@ -355,18 +392,20 @@ At the end also:
   uses it fails with nixpkgs' unfree error naming that package.
 - The four hydra jobset files evaluate.
 
-No host needs deploying if its derivation is the same. The homes get the new
-registry entry at their next `home-manager switch`; after it,
-`nix registry list` still resolves `nixpkgs` to the same store path. ilmenite
-is rebuilt from this branch anyway as a smoke test, by the owner.
+Nothing has to be deployed for this. Each host rebuilds its manual and gets a
+new generation at its next rebuild. The homes get the new registry entry at
+their next `home-manager switch`; after it, `nix registry list` still resolves
+`nixpkgs` to the same store path. ilmenite is rebuilt from this branch as a
+smoke test, by the owner.
 
-### Where a difference could come from
+### Where another difference could come from
 
-None is expected. These are the places to look first if one appears:
+None is expected beyond the two above. These are the places to look first if
+one appears:
 
-- `allowAliases = false` now applies to host evaluation. A NixOS module from
-  nixpkgs, disko, impermanence, sops-nix or nixos-hardware that uses an alias
-  will fail to evaluate. That is an error, not a silent difference.
+- `allowAliases = false` now applies to host evaluation. The scratch test
+  found one alias, the kernel package set. Another one would fail evaluation,
+  so it cannot pass as a silent difference.
 - `config.nixpkgs.config` on a host is now the config of `legacyPackages`. A
   module that reads it can decide differently. The one reader found is
   nixos-hardware's `common/gpu/intel`, which reads
@@ -377,9 +416,10 @@ None is expected. These are the places to look first if one appears:
 ## Constraints
 
 - One topic per commit, and every commit evaluates all hosts and homes with
-  unchanged derivations, apart from the one planned home change. The rename,
-  the plain-module conversion, the nix module change, the shared config with
-  its allowlist, the host switch and the home switch are separate topics. The
+  unchanged derivations, apart from the two planned changes. The kernel name,
+  the rename, the plain-module conversion, the nix module change, the shared
+  config with its allowlist, the host switch and the home switch are separate
+  topics. The
   order is the plan's to set; note that host and home files look inputs up as
   `inputs."nixpkgs-${number}"`, so the rename cannot go before they stop doing
   that unless it touches them too.
@@ -389,7 +429,6 @@ None is expected. These are the places to look first if one appears:
 
 ## Left to the builder
 
-- How `flake.lock` is carried across the rename.
 - Where the shared nixpkgs config file lives and what it is called.
 - The commit order and the exact split, within the constraint above.
 - The wording of comments and of the `CLAUDE.md` and `README.md` changes.
