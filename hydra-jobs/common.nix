@@ -22,7 +22,7 @@ let
 
   # Default values do not make unsupplied arguments present; they only make
   # the variable available in scope.
-  nixpkgs = args.nixpkgs or self.inputs.nixpkgs-unstable.outPath;
+  nixpkgs = args.nixpkgs or self.inputs.nixpkgs.outPath;
 
   inherit (self.inputs.nixpkgs-lib) lib;
 

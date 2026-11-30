@@ -27,7 +27,7 @@ in
 
 genAttrs (getDirectoryNames ./.) (
   host:
-  inputs.nixpkgs-unstable.lib.nixosSystem {
+  inputs.nixpkgs.lib.nixosSystem {
     modules = [
       (
         { config, ... }:

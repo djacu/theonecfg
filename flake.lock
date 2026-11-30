@@ -3,7 +3,7 @@
     "disko": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable"
+          "nixpkgs"
         ]
       },
       "locked": {
@@ -87,7 +87,7 @@
     "home-manager-unstable": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable"
+          "nixpkgs"
         ]
       },
       "locked": {
@@ -309,11 +309,11 @@
     "root": {
       "inputs": {
         "disko": "disko",
-        "home-manager-unstable": "home-manager-unstable",
+        "home-manager": "home-manager-unstable",
         "impermanence": "impermanence",
         "nixos-hardware": "nixos-hardware",
+        "nixpkgs": "nixpkgs-unstable",
         "nixpkgs-lib": "nixpkgs-lib",
-        "nixpkgs-unstable": "nixpkgs-unstable",
         "nixvimcfg": "nixvimcfg",
         "nur": "nur",
         "sops-nix": "sops-nix",
@@ -323,7 +323,7 @@
     "sops-nix": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable"
+          "nixpkgs"
         ]
       },
       "locked": {
@@ -380,7 +380,7 @@
     "treefmt-nix_2": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-unstable"
+          "nixpkgs"
         ]
       },
       "locked": {

@@ -143,7 +143,7 @@ alias isoscp 'scp -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no'
    branch that was installed:
 
    ```fish
-   nix run --inputs-from . home-manager-unstable -- switch --flake .#<host>-<user>
+   nix run --inputs-from . home-manager -- switch --flake .#<host>-<user>
    ```
 
 ## Post-install checks (on the target)

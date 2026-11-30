@@ -26,8 +26,8 @@ let
     host:
     genAttrs' (getDirectoryNames ./${host}) (user: {
       name = host + "-" + user;
-      value = inputs.home-manager-unstable.lib.homeManagerConfiguration {
-        pkgs = import inputs.nixpkgs-unstable {
+      value = inputs.home-manager.lib.homeManagerConfiguration {
+        pkgs = import inputs.nixpkgs {
           # Every home is x86_64 today. This has to become a per-host value
           # when an aarch64-linux host is added.
           system = "x86_64-linux";

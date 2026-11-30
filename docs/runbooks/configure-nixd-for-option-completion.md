@@ -18,7 +18,7 @@ This is needed once per project, not globally. The Claude Code home-manager modu
 ```json
 {
   "nixpkgs": {
-    "expr": "import (builtins.getFlake \"/home/djacu/dev/djacu/theonecfg\").inputs.nixpkgs-unstable {}"
+    "expr": "import (builtins.getFlake \"/home/djacu/dev/djacu/theonecfg\").inputs.nixpkgs {}"
   },
   "options": {
     "home-manager": {
