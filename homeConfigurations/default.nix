@@ -14,6 +14,10 @@ let
     map
     ;
 
+  inherit (lib.modules)
+    mkForce
+    ;
+
   inherit (lib.trivial)
     pipe
     ;
@@ -22,26 +26,27 @@ let
     getDirectoryNames
     ;
 
+  # Every home is x86_64 today. This has to become a per-host value when an
+  # aarch64-linux host is added.
+  pkgs = inputs.self.legacyPackages.x86_64-linux;
+
   mkUsersForHost =
     host:
     genAttrs' (getDirectoryNames ./${host}) (user: {
       name = host + "-" + user;
-      value =
-        let
-          hostUserInfo = import ./${host}/${user} inputs;
-        in
-        hostUserInfo.release.home-manager.lib.homeManagerConfiguration {
-          pkgs = import hostUserInfo.release.nixpkgs {
-            inherit (hostUserInfo) system;
-            overlays = [ inputs.self.overlays.default ];
-          };
-          modules = [ inputs.self.homeModules.${user} ] ++ hostUserInfo.modules;
-          extraSpecialArgs = {
-            theonecfg = inputs.self.theonecfg // {
-              inherit (hostUserInfo) release;
-            };
-          };
+      value = inputs.home-manager.lib.homeManagerConfiguration {
+        inherit pkgs;
+        modules = [
+          inputs.self.homeModules.${user}
+          # Standalone home-manager would otherwise import nixpkgs again from
+          # pkgs.path.
+          { _module.args.pkgs = mkForce pkgs; }
+          ./${host}/${user}
+        ];
+        extraSpecialArgs = {
+          inherit (inputs.self) theonecfg;
         };
+      };
     });
 
 in

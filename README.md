@@ -47,6 +47,8 @@ A new directory must be `git add`ed before any jobset sees it.
 ### legacyPackages
 
 A nixpkgs package set with `theonecfg` overlays applied.
+Every host and home uses it as its package set.
+Its nixpkgs config, including the list of allowed unfree packages, is in `legacyPackages/config.nix`.
 
 ### nixosConfigurations
 
@@ -66,7 +68,7 @@ Package sources live here, one subdirectory per overlay, each spelled like the o
 `nixosTests/` holds the VM tests, exposed as `pkgs.theonecfgNixosTests.<name>`;
 `fixes/` holds `overlay.nix` files amending upstream packages;
 `inputOverlays/` holds one `overlay.nix` per flake input that ships packages.
-Currently used in `legacyPackages`, `nixosModules`, `homeConfigurations`, and `hydra-jobs/common.nix`.
+Currently used in `legacyPackages` and `hydra-jobs/common.nix`.
 
 ## hosts
 
@@ -93,6 +95,8 @@ Currently used in `legacyPackages`, `nixosModules`, `homeConfigurations`, and `h
 1. If there have been hardware changes, regenerate the hardware configuration.
    Copy it over from `/etc` into the repository and compare the two files.
    1. `nixos-generate-config --root <MNT>`
+   1. Delete the `nixpkgs.hostPlatform` line from the generated file.
+      The hosts take their package set from `legacyPackages`, and a second definition of that option fails evaluation.
    1. The generated file will be not be formatted unlike the file in the repository.
       In the generated file, swap devices will sometimes get mapped to `/dev/disk/by-uuid`.
       Partition order is fixed, so it is okay to leave them mapped how they are, `/dev/xyz`.

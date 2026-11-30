@@ -22,7 +22,7 @@ let
 
   # Default values do not make unsupplied arguments present; they only make
   # the variable available in scope.
-  nixpkgs = args.nixpkgs or self.inputs.nixpkgs-unstable.outPath;
+  nixpkgs = args.nixpkgs or self.inputs.nixpkgs.outPath;
 
   inherit (self.inputs.nixpkgs-lib) lib;
 
@@ -47,11 +47,7 @@ in
       # release-lib forbids lib.fileset by default (Nix issue 11503, chroot
       # stores); packages in this repo's overlay may use it.
       __allowFileset = true;
-      config = {
-        # By default, Nixpkgs allows aliases. Setting them to false allows us
-        # to detect breakages sooner rather than later.
-        allowAliases = false;
-        allowUnfree = true;
+      config = import ../legacyPackages/config.nix // {
         inHydra = true;
       };
       overlays = [

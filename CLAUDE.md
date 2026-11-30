@@ -17,6 +17,14 @@
 - Repo-owned packages are flat top-level attributes prefixed `theonecfg-` (`pkgs.theonecfg-nom-check`); third-party software keeps its upstream name (`pkgs.namer`). Never create a scope in `pkgs`; do not pass `newScope` to `packagesFromDirectoryRecursive`.
 - VM tests live under `overlays/nixosTests/<name>/package.nix` and are exposed as `pkgs.theonecfgNixosTests.<name>`, like nixpkgs' `nixosTests`.
 
+## Package set
+
+- Every host and home uses `self.legacyPackages.x86_64-linux`. `legacyPackages/config.nix` is its nixpkgs config.
+- Modules never set `nixpkgs.config`, `nixpkgs.overlays`, or `nixpkgs.hostPlatform`. On a host an ordinary definition fails evaluation; in a home `nixpkgs.config` and `nixpkgs.overlays` are ignored.
+- A newly used unfree package is added by name to `allowUnfreePackages` in `legacyPackages/config.nix`, under a comment naming the module that uses it.
+- The nixvimcfg package is the exception: it is built from nixvimcfg's own nixpkgs pin.
+- A NixOS container is evaluated as a system of its own. A module that defines `containers.<name>.config` sets `nixpkgs.pkgs = pkgs;` in it with the host's `pkgs`, as `nixosModules/services/postgres` does. nixpkgs' container module does not accept the read-only module, so a `nixpkgs.overlays` definition inside a container is not refused.
+
 ## Running nix commands inside the repo
 
 Prefer the local flake's `legacyPackages` over going directly to `nixpkgs` for one-off `nix shell` / `nix run` / `nix build` invocations:
