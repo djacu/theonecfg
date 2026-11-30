@@ -50,7 +50,7 @@ inputs: {
         boot.loader.efi.efiSysMountPoint = "/boot";
 
         # ZFS
-        boot.kernelPackages = pkgs.linuxPackages_6_18;
+        boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
         boot.supportedFilesystems = [ "zfs" ];
         boot.zfs.devNodes = "/dev/disk/by-id";
         boot.zfs.forceImportRoot = true;

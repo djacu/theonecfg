@@ -29,7 +29,7 @@ inputs: {
         # whether the kernel now carries the btintel_pcie sleep fix (7.3.6 or
         # later, no 6.18.y), and the udevadm monitor check described above the
         # ACAD udev rule.
-        boot.kernelPackages = pkgs.linuxPackages_6_18;
+        boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
         boot.loader.systemd-boot.enable = true;
         boot.loader.efi.canTouchEfiVariables = true;
         boot.loader.efi.efiSysMountPoint = "/boot";
