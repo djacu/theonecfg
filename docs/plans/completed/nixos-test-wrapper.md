@@ -1,6 +1,6 @@
 # Plan: a repo wrapper for NixOS VM tests
 
-**Status:** Design approved 2026-11-29
+**Status:** Completed 2026-11-29; the yubikey-live test passes through the wrapper, and its node differs from before only by the group `media`.
 **Started:** 2026-11-29
 **Owner:** djacu
 **Branch:** `djacu/nixos-test-wrapper`
