@@ -1,0 +1,259 @@
+Show only the bind niri uses when a key is bound more than once.
+
+niri applies an include in place, and a bind replaces an earlier bind of the
+same key ("binds will override previously-defined conflicting keys",
+Configuration: Include in niri's wiki). Upstream lists every bind it reads, so
+a key rebound after including niri's default config shows up twice: the live
+bind and the default it replaced.
+
+Each bind now records where niri reads it: the line of every include on the
+way down to its file, then its own line. Once every file is parsed, the last
+bind of each key is kept. The plugin parses the main file before the files it
+includes, so the order cannot come from parse order.
+
+The niri fixture gains a bind replaced by the main file and one replaced by a
+later include; without the service change its self-test case counts 7 binds
+instead of 5. A file included twice is still read only once, which this
+does not change.
+
+--- a/README.md
++++ b/README.md
+@@ -90,7 +90,7 @@
+ | Mango | `~/.config/mango/config.conf` | `bind`, `axisbind`, `mousebind`, `gesturebind`, `switchbind`, `source`, and `source-optional` |
+ | Hyprland classic | `~/.config/hypr/hyprland.conf` | `bind*` directives, variables, and recursive `source` paths |
+ | Hyprland Lua | `~/.config/hypr/hyprland.lua` | Live `hyprctl binds -j` data plus category and description scanning through `require()` files |
+-| Niri | `~/.config/niri/config.kdl` | KDL `binds` blocks, action categorization, and recursive `include` paths |
++| Niri | `~/.config/niri/config.kdl` | KDL `binds` blocks, action categorization, and recursive `include` paths; a key bound more than once shows only the bind niri uses |
+ | Fcitx5 | `~/.config/fcitx5` (or `$XDG_CONFIG_HOME/fcitx5`) | Input-method trigger, alternate trigger, enumeration, group, and Simplified/Traditional Chinese hotkeys |
+ 
+ Includes support `*`, `?`, and bracket glob components. Traversal is limited to
+--- a/service.luau
++++ b/service.luau
+@@ -674,6 +674,19 @@
+   return ""
+ end
+ 
++-- niri applies an include in place, and a bind replaces an earlier bind of the
++-- same key. A bind's order is the line of every include on the way down to its
++-- file, then its own line, zero-padded so that comparing two orders as strings
++-- sorts the binds the way niri reads them.
++local function niriOrder(prefix, line)
++  return (prefix or "") .. string.format("%07d.", line)
++end
++
++-- The order prefix of the index-th file an include resolved to.
++local function niriFileOrder(includeOrder, index)
++  return includeOrder ~= nil and includeOrder .. string.format("%04d.", index) or nil
++end
++
+ local function niriIncludes(content)
+   -- Plain find() candidates plus short anchored matches around them: on this
+   -- runtime both the per-line gmatch scan and a single whole-content pattern
+@@ -681,6 +694,20 @@
+   -- substring search is microseconds.
+   local includes = {}
+   local from = 1
++  -- Lines are counted only up to each include found, with plain find() for
++  -- the same reason as the scan below.
++  local line = 1
++  local counted = 0
++  local function lineAt(position)
++    while true do
++      local newline = content:find("\n", counted + 1, true)
++      if newline == nil or newline >= position then
++        return line
++      end
++      line += 1
++      counted = newline
++    end
++  end
+   while true do
+     local found = content:find("include", from, true)
+     if found == nil then
+@@ -698,7 +725,7 @@
+         local closing = content:find(quote, opening + 1, true)
+         local lineEnd = content:find("\n", opening + 1, true) or (#content + 1)
+         if closing ~= nil and closing < lineEnd and closing > opening + 1 then
+-          table.insert(includes, { path = content:sub(opening + 1, closing - 1), optional = false })
++          table.insert(includes, { path = content:sub(opening + 1, closing - 1), optional = false, line = lineAt(found) })
+         end
+       end
+     end
+@@ -774,11 +801,14 @@
+         end
+         local key = table.remove(keyParts) or hotkey
+         local description = niriHeaderDescription(header)
++        local modifiers = normalizeModifiers(table.concat(keyParts, " "), {})
+         addBinding(context.bindings, {
+           compositor = "niri",
+           bindingType = "bind",
+-          modifiers = normalizeModifiers(table.concat(keyParts, " "), {}),
++          modifiers = modifiers,
+           key = key,
++          slot = table.concat(modifiers, "+") .. "+" .. lower(key),
++          order = niriOrder(context.fileOrder[sourceFile], sourceLine),
+           action = action,
+           description = description,
+           category = walk.category ~= "" and walk.category or niriCategoryFor(action),
+@@ -802,10 +832,35 @@
+ 
+ local function parseNiriContent(content, sourceFile, context)
+   local includes = niriIncludes(content)
++  for _, include in ipairs(includes) do
++    include.order = niriOrder(context.fileOrder[sourceFile], include.line)
++  end
+   parseNiriTokens(niriTokens(content), sourceFile, context)
+   return includes
+ end
+ 
++-- Keeps, for every key, the one bind niri ends up with: the last in order.
++local function niriEffectiveBindings(bindings)
++  local winners = {}
++  for _, binding in ipairs(bindings) do
++    local current = winners[binding.slot]
++    if current == nil or binding.order >= current.order then
++      winners[binding.slot] = binding
++    end
++  end
++  local result = {}
++  for _, binding in ipairs(bindings) do
++    if winners[binding.slot] == binding then
++      table.insert(result, binding)
++    end
++  end
++  for _, binding in ipairs(result) do
++    binding.slot = nil
++    binding.order = nil
++  end
++  return result
++end
++
+ local function walkConfig(rootPath, parser)
+   local context = {
+     bindings = {},
+@@ -816,10 +871,11 @@
+     rootRead = false,
+     sources = {},
+     globs = {},
++    fileOrder = {},
+   }
+ 
+   local visit
+-  visit = function(pattern, depth, optional, isRoot)
++  visit = function(pattern, depth, optional, isRoot, order)
+     if depth > MAX_PARSE_DEPTH then
+       table.insert(context.warnings, "Include depth exceeded at " .. pattern)
+       return
+@@ -836,11 +892,12 @@
+       end
+       return
+     end
+-    for _, file in ipairs(files) do
++    for index, file in ipairs(files) do
+       file = normalizePath(file)
+       if not context.visited[file] and context.fileCount < MAX_PARSE_FILES then
+         context.visited[file] = true
+         context.fileCount += 1
++        context.fileOrder[file] = niriFileOrder(order, index)
+         local content, err = noctalia.readFile(file)
+         if content == nil then
+           if not optional then
+@@ -857,7 +914,7 @@
+           local includes = parser(content, file, context) or {}
+           for _, include in ipairs(includes) do
+             local resolved = resolvePath(include.path, file)
+-            visit(resolved, depth + 1, include.optional == true, false)
++            visit(resolved, depth + 1, include.optional == true, false, include.order)
+           end
+         end
+       end
+@@ -1647,6 +1704,7 @@
+     rootRead = false,
+     sources = {},
+     globs = {},
++    fileOrder = {},
+   }
+ end
+ 
+@@ -1682,8 +1740,8 @@
+       end
+       return
+     end
+-    for _, file in ipairs(files) do
+-      table.insert(job.queue, { file = normalizePath(file), depth = entry.depth, optional = entry.optional, isRoot = entry.isRoot })
++    for index, file in ipairs(files) do
++      table.insert(job.queue, { file = normalizePath(file), depth = entry.depth, optional = entry.optional, isRoot = entry.isRoot, order = niriFileOrder(entry.order, index) })
+     end
+     return
+   end
+@@ -1693,6 +1751,7 @@
+   end
+   context.visited[file] = true
+   context.fileCount += 1
++  context.fileOrder[file] = entry.order
+   local content, err = noctalia.readFile(file)
+   if content == nil then
+     if not entry.optional then
+@@ -1740,7 +1799,7 @@
+     -- The include scan is a whole-file pass of its own, so it gets its own
+     -- budget window before tokenizing starts.
+     for _, include in ipairs(niriIncludes(job.content)) do
+-      table.insert(job.queue, { pattern = resolvePath(include.path, job.file), depth = job.depth + 1, optional = include.optional == true, isRoot = false })
++      table.insert(job.queue, { pattern = resolvePath(include.path, job.file), depth = job.depth + 1, optional = include.optional == true, isRoot = false, order = niriOrder(context.fileOrder[job.file], include.line) })
+     end
+     job.tokenizer = newNiriTokenizer(job.content)
+     job.content = nil
+@@ -1755,7 +1814,7 @@
+       return
+     end
+     parseJob = nil
+-    finishRefresh(job.generation, job.request, context.bindings, context.warnings, configReadError(context), context)
++    finishRefresh(job.generation, job.request, niriEffectiveBindings(context.bindings), context.warnings, configReadError(context), context)
+     return
+   end
+   parseStepFile(job, entry)
+@@ -2013,7 +2072,7 @@
+   elseif name == "hypr_conf" then
+     return walkConfig(fixtureRoot .. "/hypr/hyprland.conf", parseHyprContent).bindings
+   elseif name == "niri" then
+-    return walkConfig(fixtureRoot .. "/niri/config.kdl", parseNiriContent).bindings
++    return niriEffectiveBindings(walkConfig(fixtureRoot .. "/niri/config.kdl", parseNiriContent).bindings)
+   elseif name == "fcitx" then
+     return fcitxBindings(fixtureRoot .. "/fcitx")
+   else
+--- a/tests/expected.json
++++ b/tests/expected.json
+@@ -38,7 +38,8 @@
+     "descriptions": [
+       "Terminal",
+       "Close window",
+-      "Workspace 1"
++      "Workspace 1",
++      "Browser"
+     ]
+   },
+   "fcitx": {
+--- a/tests/fixtures/niri/config.kdl
++++ b/tests/fixtures/niri/config.kdl
+@@ -10,3 +10,6 @@
+         close-window;
+     }
+ }
++
++// Included after the binds above, so its Mod+B replaces theirs.
++include "./late.kdl"
+--- a/tests/fixtures/niri/late.kdl
++++ b/tests/fixtures/niri/late.kdl
+@@ -0,0 +1,3 @@
++binds {
++    Mod+B hotkey-overlay-title="Browser" { spawn "librewolf"; }
++}
+--- a/tests/fixtures/niri/parts/workspaces.kdl
++++ b/tests/fixtures/niri/parts/workspaces.kdl
+@@ -2,4 +2,6 @@
+     // #"Workspaces"
+     Mod+1 hotkey-overlay-title="Workspace 1" { focus-workspace 1; }
+     Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
++    // Replaced by config.kdl, which binds Mod+T after including this file.
++    Mod+T hotkey-overlay-title="Replaced terminal" { spawn "xterm"; }
+ }
