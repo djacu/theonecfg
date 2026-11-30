@@ -15,7 +15,7 @@
 
 - A directory that produces a flake output or an overlay attribute is spelled exactly like that attribute: `nixosConfigurations/`, `overlays/topLevel/`. Directories that produce no attribute stay kebab-case: `hydra-jobs/`.
 - Repo-owned packages are flat top-level attributes prefixed `theonecfg-` (`pkgs.theonecfg-nom-check`); third-party software keeps its upstream name (`pkgs.namer`). Never create a scope in `pkgs`; do not pass `newScope` to `packagesFromDirectoryRecursive`.
-- VM tests live under `overlays/nixosTests/<name>/package.nix` and are exposed as `pkgs.theonecfgNixosTests.<name>`, like nixpkgs' `nixosTests`.
+- VM tests live under `overlays/nixosTests/<name>/package.nix` and are exposed as `pkgs.theonecfgNixosTests.<name>`, like nixpkgs' `nixosTests`. A test takes `runTheonecfgNixOSTest` as an argument and passes it `name`, `nodes` and `testScript`. Its nodes get the flake's NixOS modules and the `theonecfg` registry from the wrapper, so a test enables options and never imports a repo module by path.
 
 ## Package set
 

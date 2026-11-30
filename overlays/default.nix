@@ -46,19 +46,32 @@ let
     dir: import ./inputOverlays/${dir}/overlay.nix inputs
   );
 
-  misc = _final: _prev: {
-    # This repo's counterpart of nixpkgs' modulesPath: lets a VM test import
-    # a NixOS module by path without going through the flake outputs.
-    theonecfgModulesPath = ../nixosModules;
-  };
-
   # VM tests, nested like nixpkgs' nixosTests.
-  nixosTests = final: _prev: {
-    theonecfgNixosTests = recurseIntoAttrs (packagesFromDirectoryRecursive {
-      inherit (final) callPackage;
-      directory = ./nixosTests;
-    });
-  };
+  nixosTests =
+    final: _prev:
+    let
+      # Wraps testers.runNixOSTest so that a test file supplies only its own
+      # module (name, nodes, testScript). Every node gets the flake's NixOS
+      # modules and the theonecfg registry, so a test enables options and
+      # never imports a module by path.
+      runTheonecfgNixOSTest =
+        testModule:
+        final.testers.runNixOSTest {
+          imports = [ testModule ];
+          defaults.imports = [ inputs.self.nixosModules.default ];
+          node.specialArgs = {
+            inherit (inputs.self) theonecfg;
+          };
+        };
+    in
+    {
+      theonecfgNixosTests = recurseIntoAttrs (packagesFromDirectoryRecursive {
+        # newScope only builds the callPackage that carries the wrapper. It
+        # is not passed on, so the result stays a plain attribute set.
+        callPackage = final.newScope { inherit runTheonecfgNixOSTest; };
+        directory = ./nixosTests;
+      });
+    };
 
   # No newScope: with it the root directory becomes a scope whose bookkeeping
   # attributes leak into pkgs.
@@ -85,7 +98,6 @@ inputOverlays
       inputs.nur.overlays.default
       topLevel
       nixosTests
-      misc
     ]
     ++ (attrValues inputOverlays)
   );
