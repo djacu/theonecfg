@@ -11,7 +11,6 @@
     (modulesPath + "/profiles/all-hardware.nix")
   ];
   config = {
-    nixpkgs.hostPlatform = "x86_64-linux";
     system.stateVersion = "26.05";
 
     theonecfg.profiles.yubikey-live.enable = true;

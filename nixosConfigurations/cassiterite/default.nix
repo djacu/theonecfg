@@ -13,7 +13,6 @@
     theonecfg.nixosHardware.lenovo-thinkpad-t480
   ];
   config = {
-    nixpkgs.hostPlatform = "x86_64-linux";
     system.stateVersion = "24.05";
 
     boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;

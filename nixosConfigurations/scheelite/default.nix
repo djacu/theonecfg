@@ -22,7 +22,6 @@ in
     ./impermanence.nix
   ];
   config = {
-    nixpkgs.hostPlatform = "x86_64-linux";
     system.stateVersion = "24.05";
 
     # Hardlink identical files in /nix/store inline during writes.

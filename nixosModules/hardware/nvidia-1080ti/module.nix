@@ -20,8 +20,6 @@ in
   options.theonecfg.hardware.nvidia-1080ti.enable = mkEnableOption "theonecfg nvidia 1080ti config";
 
   config = mkIf cfg.enable {
-    nixpkgs.config.allowUnfree = true;
-
     # Enable OpenGL
     hardware.graphics = {
       enable = true;

@@ -31,7 +31,5 @@ inputs: {
         (joinParentToPaths ./.)
         (flip joinParentToPaths "module.nix")
       ]) (getDirectoryNames ./.);
-
-      nixpkgs.overlays = [ inputs.self.overlays.default ];
     };
 }

@@ -16,7 +16,6 @@
     theonecfg.nixosHardware.framework-intel-core-ultra-series3
   ];
   config = {
-    nixpkgs.hostPlatform = "x86_64-linux";
     system.stateVersion = "26.05";
 
     # On a kernel bump, revisit the two workarounds in hibernation.nix:
