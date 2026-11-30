@@ -1,6 +1,6 @@
 # Plan: a VM test for the fprintd lid patch
 
-**Status:** Design approved 2026-11-29
+**Status:** Completed 2026-11-29; the test passes with the patch and fails at the lid-closed step without it.
 **Started:** 2026-11-29
 **Owner:** djacu
 **Branch:** `djacu/fprintd-lid-vm-test`
