@@ -23,6 +23,7 @@
 - Modules never set `nixpkgs.config`, `nixpkgs.overlays`, or `nixpkgs.hostPlatform`. On a host an ordinary definition fails evaluation; in a home `nixpkgs.config` and `nixpkgs.overlays` are ignored.
 - A newly used unfree package is added by name to `allowUnfreePackages` in `legacyPackages/config.nix`, under a comment naming the module that uses it.
 - The nixvimcfg package is the exception: it is built from nixvimcfg's own nixpkgs pin.
+- A NixOS container is evaluated as a system of its own. A module that defines `containers.<name>.config` sets `nixpkgs.pkgs = pkgs;` in it with the host's `pkgs`, as `nixosModules/services/postgres` does. nixpkgs' container module does not accept the read-only module, so a `nixpkgs.overlays` definition inside a container is not refused.
 
 ## Running nix commands inside the repo
 

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -110,8 +111,15 @@ let
         isReadOnly = false;
       };
       config =
-        { config, pkgs, ... }:
+        { config, ... }:
         {
+          # nixpkgs evaluates a container as a NixOS system of its own and
+          # would import nixpkgs again, without the flake's overlays and
+          # config. Give it the host's package set. The read-only module
+          # cannot be used here: the container module defines
+          # nixpkgs.hostPlatform itself.
+          nixpkgs.pkgs = pkgs;
+
           services.postgresql = {
             enable = true;
             package = pkgs."postgresql_${instance.version}";
