@@ -1,6 +1,6 @@
 # Plan: one nixpkgs pin, one package set
 
-**Status:** Design approved 2026-11-29
+**Status:** Completed 2026-11-29; implementation plan in `docs/plans/completed/one-package-set-implementation.md`. Every host, home, the VM test and every lock pin matched main except the two accepted differences (`options.json` on hosts, `registry.json` in homes). Active on ilmenite. After the review, scheelite's postgres containers were given the host's package set, which changes one sysctl file in each container; scheelite has not been rebuilt.
 **Started:** 2026-11-29
 **Owner:** djacu
 **Branch:** `djacu/one-package-set`

@@ -8,7 +8,9 @@
 
 **Tech Stack:** Nix flakes, NixOS modules, home-manager (standalone), nixpkgs `readOnlyPkgs`, `nix-eval-jobs`.
 
-**Spec:** `docs/plans/active/one-package-set.md`
+**Spec:** `docs/plans/completed/one-package-set.md`
+
+**Status:** implemented 2026-11-29. Two commands in it were wrong as written: the leftover search in Task 5 assumes grep prints a `./` prefix, and the `nix-eval-jobs` command in Task 9 needs a larger memory budget for scheelite on main.
 
 ## Global Constraints
 
