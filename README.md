@@ -95,6 +95,8 @@ Currently used in `legacyPackages` and `hydra-jobs/common.nix`.
 1. If there have been hardware changes, regenerate the hardware configuration.
    Copy it over from `/etc` into the repository and compare the two files.
    1. `nixos-generate-config --root <MNT>`
+   1. Delete the `nixpkgs.hostPlatform` line from the generated file.
+      The hosts take their package set from `legacyPackages`, and a second definition of that option fails evaluation.
    1. The generated file will be not be formatted unlike the file in the repository.
       In the generated file, swap devices will sometimes get mapped to `/dev/disk/by-uuid`.
       Partition order is fixed, so it is okay to leave them mapped how they are, `/dev/xyz`.
