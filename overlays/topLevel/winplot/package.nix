@@ -27,7 +27,9 @@ writeShellApplication {
     description = "General-purpose plotting utility for curves and surfaces, run under Wine";
     homepage = "https://cs.hofstra.edu/winplot/";
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
-    license = lib.licenses.unfree;
+    # The author's site said "The programs may be freely distributed" and
+    # asked only that they not be sold. No source was published.
+    license = lib.licenses.unfreeRedistributable;
     platforms = [ "x86_64-linux" ];
   };
 }
