@@ -71,6 +71,13 @@ in
     services.displayManager.noctalia-greeter = {
       enable = true;
       cursorTheme.package = pkgs.adwaita-icon-theme;
+      # The shell's look, set in the Noctalia home module: the same built-in
+      # palette, which the greeter always uses dark, and the laptop's
+      # wallpaper, which a monitor with no entry of its own also gets.
+      settings.appearance = {
+        scheme = "Nord";
+        wallpaper.path = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg/wallpaper-2880x1920.svg";
+      };
     };
 
     # "login" is the service behind the greeter (greetd substacks it), the
