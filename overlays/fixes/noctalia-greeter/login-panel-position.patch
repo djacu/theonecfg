@@ -1,0 +1,321 @@
+From 57b5afd05013ca50f38248f9cfa2f3dfe05ccab3 Mon Sep 17 00:00:00 2001
+From: Daniel Baker <dan@djacu.dev>
+Date: Tue, 1 Dec 2026 14:18:59 -0800
+Subject: [PATCH] feat(greeter): add login panel position settings
+
+[appearance].panel_horizontal_position and panel_vertical_position place
+the login panel's center at a fraction of the output's width and height.
+The default of 0.5 for both keeps it centered. The panel stays on the
+output, and the default clock position follows it.
+
+Assisted-by: Claude Code (claude-fable-5-2)
+---
+ docs/user/configuration.md          |  2 +
+ examples/greeter.toml               |  4 ++
+ meson.build                         | 10 +++++
+ src/greeter/greeter_config_io.cpp   | 22 ++++++++++
+ src/greeter/greeter_config_store.h  |  3 ++
+ src/greeter/greeter_preferences.cpp |  2 +
+ src/greeter/greeter_preferences.h   |  3 ++
+ src/greeter/greeter_surface.cpp     |  7 ++-
+ src/greeter/greeter_surface.h       |  2 +
+ src/greeter/panel_position.h        | 24 +++++++++++
+ tests/panel_position_test.cpp       | 66 +++++++++++++++++++++++++++++
+ 11 files changed, 143 insertions(+), 2 deletions(-)
+ create mode 100644 src/greeter/panel_position.h
+ create mode 100644 tests/panel_position_test.cpp
+
+diff --git a/docs/user/configuration.md b/docs/user/configuration.md
+index 7e39217..3df497d 100644
+--- a/docs/user/configuration.md
++++ b/docs/user/configuration.md
+@@ -63,6 +63,8 @@ Set these keys in `greeter.toml`. A command-line `--session` or `--user` value t
+ | `[appearance].hide_logo` | Hide the Noctalia brand logo |
+ | `[appearance].power_buttons_position` | Power controls: `bottom-right` (default), `bottom-left`, `top-left`, `top-right`, or `hidden` |
+ | `[appearance].scheme_selector_position` | Scheme picker: `top-right` (default), `top-left`, `bottom-left`, `bottom-right`, or `hidden` |
++| `[appearance].panel_horizontal_position` | Where the login panel's center sits across the output, as a fraction of its width: `0.0` is the left edge, `0.5` (default) the center, `1.0` the right edge |
++| `[appearance].panel_vertical_position` | Where the login panel's center sits down the output, as a fraction of its height: `0.0` is the top, `0.5` (default) the center, `1.0` the bottom |
+ | `[appearance].theme_mode` | Theme mode for the Synced appearance, such as `dark` |
+ | `[appearance].corner_radius_scale` | Corner-radius scale for the Synced appearance |
+ | `[appearance].font_family` | Fontconfig family for the Synced appearance |
+diff --git a/examples/greeter.toml b/examples/greeter.toml
+index b035619..91478be 100644
+--- a/examples/greeter.toml
++++ b/examples/greeter.toml
+@@ -31,6 +31,10 @@ hide_logo = false
+ power_buttons_position = "bottom-right"
+ # Scheme picker: top-right (default), top-left, bottom-left, bottom-right, or hidden.
+ scheme_selector_position = "top-right"
++# Where the login panel's center sits, as a fraction of the output's width and height.
++# 0.5 (default) is the center; the panel always stays on the output. The default clock follows it.
++panel_horizontal_position = 0.5
++panel_vertical_position = 0.5
+ theme_mode = "dark"
+ corner_radius_scale = 1.0
+ # Optional; empty / omit keeps the greeter default font.
+diff --git a/meson.build b/meson.build
+index ce7ec2f..d485029 100644
+--- a/meson.build
++++ b/meson.build
+@@ -513,6 +513,16 @@ wallpaper_output_lookup_test = executable(
+ 
+ test('wallpaper-output-lookup', wallpaper_output_lookup_test)
+ 
++panel_position_test = executable(
++  'panel-position-test',
++  sources: files('tests/panel_position_test.cpp'),
++  include_directories: include_directories('src'),
++  cpp_args: ['-Wall', '-Wextra', '-Wpedantic', '-Wconversion', '-Wshadow'],
++  build_by_default: false,
++)
++
++test('panel-position', panel_position_test)
++
+ test(
+   'compositor-headless-layout',
+   find_program('sh'),
+diff --git a/src/greeter/greeter_config_io.cpp b/src/greeter/greeter_config_io.cpp
+index 7d43340..e4ee046 100644
+--- a/src/greeter/greeter_config_io.cpp
++++ b/src/greeter/greeter_config_io.cpp
+@@ -3,6 +3,7 @@
+ #include "core/log.h"
+ #include "greeter/appearance_sync.h"
+ #include "greeter/greeter_config_store.h"
++#include "greeter/panel_position.h"
+ 
+ #include <cerrno>
+ #include <cmath>
+@@ -69,6 +70,8 @@ namespace {
+         || key == "hide_logo"
+         || key == "power_buttons_position"
+         || key == "scheme_selector_position"
++        || key == "panel_horizontal_position"
++        || key == "panel_vertical_position"
+         || key == "theme_mode"
+         || key == "corner_radius_scale"
+         || key == "font_family"
+@@ -263,6 +266,15 @@ namespace {
+             config.appearancePowerButtonsPosition = stringValue(entryNode);
+           } else if (entryView == "scheme_selector_position") {
+             config.appearanceSchemeSelectorPosition = stringValue(entryNode);
++          } else if (entryView == "panel_horizontal_position" || entryView == "panel_vertical_position") {
++            const auto value = entryNode.value<double>();
++            if (value.has_value() && greeter::isPanelPositionFraction(*value)) {
++              (entryView == "panel_horizontal_position" ? config.appearancePanelHorizontalPosition
++                                                        : config.appearancePanelVerticalPosition) =
++                  static_cast<float>(*value);
++            } else {
++              kLog.warn("{}: appearance.{} must be a number from 0 to 1", path.string(), entryView);
++            }
+           } else if (entryView == "theme_mode") {
+             config.appearance.themeMode = stringValue(entryNode);
+           } else if (entryView == "corner_radius_scale") {
+@@ -609,6 +621,16 @@ namespace {
+           table.insert_or_assign(std::string(key), value);
+         }
+     );
++    if (config.appearancePanelHorizontalPosition.has_value()) {
++      appearance.insert_or_assign(
++          "panel_horizontal_position", static_cast<double>(*config.appearancePanelHorizontalPosition)
++      );
++    }
++    if (config.appearancePanelVerticalPosition.has_value()) {
++      appearance.insert_or_assign(
++          "panel_vertical_position", static_cast<double>(*config.appearancePanelVerticalPosition)
++      );
++    }
+     if (!appearance.empty()) {
+       root.insert("appearance", std::move(appearance));
+     }
+diff --git a/src/greeter/greeter_config_store.h b/src/greeter/greeter_config_store.h
+index 0218515..9deb56b 100644
+--- a/src/greeter/greeter_config_store.h
++++ b/src/greeter/greeter_config_store.h
+@@ -52,6 +52,9 @@ namespace greeter::config {
+     // UI element positioning: "hidden", "bottom-left", "bottom-right", "top-left", "top-right"
+     std::optional<std::string> appearancePowerButtonsPosition;
+     std::optional<std::string> appearanceSchemeSelectorPosition;
++    // Login panel center as a fraction of the output's width and height; unset → centered.
++    std::optional<float> appearancePanelHorizontalPosition;
++    std::optional<float> appearancePanelVerticalPosition;
+     // Optional palette/wallpaper/font; declarative values win over matching Sync values.
+     GreeterTomlAppearance appearance;
+ 
+diff --git a/src/greeter/greeter_preferences.cpp b/src/greeter/greeter_preferences.cpp
+index 038d6f5..75ae4c0 100644
+--- a/src/greeter/greeter_preferences.cpp
++++ b/src/greeter/greeter_preferences.cpp
+@@ -422,6 +422,8 @@ namespace greeter {
+     }
+     prefs.powerButtonsPosition = file.appearancePowerButtonsPosition;
+     prefs.schemeSelectorPosition = file.appearanceSchemeSelectorPosition;
++    prefs.panelHorizontalPosition = file.appearancePanelHorizontalPosition.value_or(0.5f);
++    prefs.panelVerticalPosition = file.appearancePanelVerticalPosition.value_or(0.5f);
+     if (file.clockEnabled.has_value()) {
+       prefs.clockEnabled = *file.clockEnabled;
+     }
+diff --git a/src/greeter/greeter_preferences.h b/src/greeter/greeter_preferences.h
+index 9107b7f..0881467 100644
+--- a/src/greeter/greeter_preferences.h
++++ b/src/greeter/greeter_preferences.h
+@@ -36,6 +36,9 @@ namespace greeter {
+     // UI element positioning: "hidden", "bottom-left", "bottom-right", "top-left", "top-right"
+     std::optional<std::string> powerButtonsPosition;
+     std::optional<std::string> schemeSelectorPosition;
++    // Login panel center as a fraction of the output's width and height.
++    float panelHorizontalPosition = 0.5f;
++    float panelVerticalPosition = 0.5f;
+     bool clockEnabled = true;
+     std::string clockPosition = "above-panel";
+     std::string clockTimeFormat = "{:%H:%M}";
+diff --git a/src/greeter/greeter_surface.cpp b/src/greeter/greeter_surface.cpp
+index 82744e7..04de56a 100644
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -12,6 +12,7 @@
+ #include "greeter/greeter_preferences.h"
+ #include "greeter/greeter_sessions.h"
+ #include "greeter/greeter_window.h"
++#include "greeter/panel_position.h"
+ #include "greeter/power_actions.h"
+ #include "render/core/renderer.h"
+ #include "render/core/texture_manager.h"
+@@ -1201,8 +1202,8 @@ void GreeterSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
+   const float maxPanelHeight = std::max(minPanelHeight, sh - panelPadding * 2.0f);
+   const float panelHeight =
+       std::clamp(panelInnerHeight + panelTopPadding + panelBottomPadding, minPanelHeight, maxPanelHeight);
+-  const float panelX = ox + std::round((sw - panelWidth) * 0.5f);
+-  const float panelY = oy + std::round((sh - panelHeight) * 0.5f);
++  const float panelX = greeter::panelOrigin(ox, sw, panelWidth, m_panelHorizontalPosition, panelPadding);
++  const float panelY = greeter::panelOrigin(oy, sh, panelHeight, m_panelVerticalPosition, panelPadding);
+   const float contentLeft = panelX + panelPadding;
+   const float contentWidth = panelWidth - panelPadding * 2.0f;
+ 
+@@ -2202,6 +2203,8 @@ void GreeterSurface::loadPreferences() {
+   m_hideLogo = prefs.hideLogo;
+   m_powerButtonsPosition = prefs.powerButtonsPosition.value_or("bottom-right");
+   m_schemeSelectorPosition = prefs.schemeSelectorPosition.value_or("top-right");
++  m_panelHorizontalPosition = prefs.panelHorizontalPosition;
++  m_panelVerticalPosition = prefs.panelVerticalPosition;
+   m_clockEnabled = prefs.clockEnabled;
+   m_clockPosition = prefs.clockPosition;
+   m_clockTimeFormat = prefs.clockTimeFormat;
+diff --git a/src/greeter/greeter_surface.h b/src/greeter/greeter_surface.h
+index 06807ac..f0e011d 100644
+--- a/src/greeter/greeter_surface.h
++++ b/src/greeter/greeter_surface.h
+@@ -296,6 +296,8 @@ private:
+   // UI element positioning: "hidden", "bottom-left", "bottom-right", "top-left", "top-right"
+   std::string m_powerButtonsPosition;
+   std::string m_schemeSelectorPosition;
++  float m_panelHorizontalPosition = 0.5f;
++  float m_panelVerticalPosition = 0.5f;
+   bool m_clockEnabled = true;
+   std::string m_clockPosition = "above-panel";
+   std::string m_clockTimeFormat = "{:%H:%M}";
+diff --git a/src/greeter/panel_position.h b/src/greeter/panel_position.h
+new file mode 100644
+index 0000000..be66cee
+--- /dev/null
++++ b/src/greeter/panel_position.h
+@@ -0,0 +1,24 @@
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++
++namespace greeter {
++
++  // A login panel position is the fraction of the output's extent at which the panel's center sits.
++  [[nodiscard]] inline bool isPanelPositionFraction(double value) noexcept { return value >= 0.0 && value <= 1.0; }
++
++  // Where a panel starts along one axis of an output. The panel stays `margin` inside both edges;
++  // one that does not fit is centered.
++  [[nodiscard]] inline float
++  panelOrigin(float outputOrigin, float outputExtent, float panelExtent, float fraction, float margin) noexcept {
++    const float nearLimit = margin;
++    const float farLimit = outputExtent - panelExtent - margin;
++    if (farLimit < nearLimit) {
++      return outputOrigin + std::round((outputExtent - panelExtent) * 0.5f);
++    }
++    const float offset = std::round(outputExtent * fraction - panelExtent * 0.5f);
++    return outputOrigin + std::clamp(offset, nearLimit, farLimit);
++  }
++
++} // namespace greeter
+diff --git a/tests/panel_position_test.cpp b/tests/panel_position_test.cpp
+new file mode 100644
+index 0000000..2abf057
+--- /dev/null
++++ b/tests/panel_position_test.cpp
+@@ -0,0 +1,66 @@
++#include "greeter/panel_position.h"
++
++#include <cmath>
++#include <cstdio>
++
++namespace {
++  int failures = 0;
++
++  void expect(bool condition, const char* message) {
++    if (!condition) {
++      std::fprintf(stderr, "FAIL: %s\n", message);
++      ++failures;
++    }
++  }
++
++  // The fixed placement the greeter used before the position became configurable.
++  float centered(float outputOrigin, float outputExtent, float panelExtent) {
++    return outputOrigin + std::round((outputExtent - panelExtent) * 0.5f);
++  }
++} // namespace
++
++int main() {
++  const float margin = 16.0f;
++
++  expect(
++      greeter::panelOrigin(0.0f, 2160.0f, 300.0f, 0.5f, margin) == centered(0.0f, 2160.0f, 300.0f),
++      "the default keeps the panel centered"
++  );
++  expect(
++      greeter::panelOrigin(0.0f, 1129.0f, 301.0f, 0.5f, margin) == centered(0.0f, 1129.0f, 301.0f),
++      "the default rounds odd sizes like the centered placement"
++  );
++  expect(
++      greeter::panelOrigin(1440.0f, 2560.0f, 540.0f, 0.5f, margin) == centered(1440.0f, 2560.0f, 540.0f),
++      "the default follows the output's origin"
++  );
++  expect(
++      greeter::panelOrigin(0.0f, 400.0f, 440.0f, 0.5f, margin) == centered(0.0f, 400.0f, 440.0f),
++      "a panel larger than the output stays centered by default"
++  );
++
++  expect(
++      greeter::panelOrigin(0.0f, 2160.0f, 300.0f, 0.75f, margin) == 1470.0f,
++      "the fraction places the panel's center along the output"
++  );
++  expect(
++      greeter::panelOrigin(100.0f, 2000.0f, 400.0f, 0.25f, margin) == 400.0f,
++      "the fraction is measured from the output's origin"
++  );
++
++  expect(greeter::panelOrigin(0.0f, 2160.0f, 300.0f, 0.0f, margin) == 16.0f, "the near edge keeps the margin");
++  expect(greeter::panelOrigin(0.0f, 2160.0f, 300.0f, 1.0f, margin) == 1844.0f, "the far edge keeps the margin");
++  expect(
++      greeter::panelOrigin(0.0f, 400.0f, 440.0f, 1.0f, margin) == centered(0.0f, 400.0f, 440.0f),
++      "a panel larger than the output is centered whatever the fraction"
++  );
++
++  expect(greeter::isPanelPositionFraction(0.0), "0 is a valid position");
++  expect(greeter::isPanelPositionFraction(0.75), "a fraction is a valid position");
++  expect(greeter::isPanelPositionFraction(1.0), "1 is a valid position");
++  expect(!greeter::isPanelPositionFraction(-0.1), "a negative position is invalid");
++  expect(!greeter::isPanelPositionFraction(1.5), "a position past the far edge is invalid");
++  expect(!greeter::isPanelPositionFraction(std::nan("")), "NaN is not a position");
++
++  return failures == 0 ? 0 : 1;
++}
+-- 
+2.56.0
+

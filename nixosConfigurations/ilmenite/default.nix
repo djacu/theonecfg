@@ -8,6 +8,7 @@
 {
   imports = [
     ./disko.nix
+    ./greeter.nix
     ./hardware.nix
     ./hibernation.nix
     ./impermanence.nix

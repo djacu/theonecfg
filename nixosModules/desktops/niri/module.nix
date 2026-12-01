@@ -71,6 +71,19 @@ in
     services.displayManager.noctalia-greeter = {
       enable = true;
       cursorTheme.package = pkgs.adwaita-icon-theme;
+      # The shell's look, set in the Noctalia home module: the same built-in
+      # palette, which the greeter always uses dark, and the laptop's
+      # wallpaper, which a monitor with no entry of its own also gets.
+      settings.appearance = {
+        scheme = "Nord";
+        wallpaper.path = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg/wallpaper-2880x1920.svg";
+        # The wallpapers have the NixOS logo at the centre, where the greeter
+        # draws its login panel by default. Put the panel between that logo
+        # and the Noctalia logo at the bottom. The laptop panel is the tight
+        # one: there the clock above the panel has to clear the NixOS logo.
+        # Needs the patch in overlays/fixes/noctalia-greeter.
+        panel_vertical_position = 0.78;
+      };
     };
 
     # "login" is the service behind the greeter (greetd substacks it), the
