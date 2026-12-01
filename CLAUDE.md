@@ -36,3 +36,5 @@ Prefer the local flake's `legacyPackages` over going directly to `nixpkgs` for o
 The `legacyPackages` output applies overlays (patches, overrides, custom packages) that the flake configures; going straight to `nixpkgs#` bypasses those. Only fall back to `--inputs-from . nixpkgs#<attr>` if a package isn't surfaced via `legacyPackages` (rare).
 
 `legacyPackages` sets `allowAliases = false`. If `nix shell .#<name>` fails because `<name>` is an alias, use the canonical attribute name. Do not fall back to `--inputs-from . nixpkgs#` for this; that bypasses the overlays.
+
+To check that a refactor changes nothing it should not, commit it and run `nix run .#theonecfg-compare-configurations -- main HEAD`. It lists every Hydra job whose derivation differs between the two revisions and the store paths that caused it.

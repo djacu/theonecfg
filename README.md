@@ -44,6 +44,17 @@ The configuration jobsets do not fit a free runner; run them locally before merg
 The jobset files see the flake through `builtins.getFlake "git+file://..."`, which only sees git-tracked files.
 A new directory must be `git add`ed before any jobset sees it.
 
+`theonecfg-compare-configurations` evaluates every job of the four files at two git revisions and lists the jobs whose derivation changed, each with the store paths that caused the change:
+
+```sh
+nix run .#theonecfg-compare-configurations -- main HEAD
+```
+
+`main` and `HEAD` are the defaults.
+Each revision is evaluated in a temporary worktree, so uncommitted changes are not compared.
+`--expect NAME` marks a difference as intended, and `--explain` shows what changed in each cause.
+The exit status is 0 when nothing differs or every difference is expected, 1 otherwise, and 2 when a revision or a job does not evaluate.
+
 ### legacyPackages
 
 A nixpkgs package set with `theonecfg` overlays applied.

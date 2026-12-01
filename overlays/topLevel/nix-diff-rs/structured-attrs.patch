@@ -1,0 +1,313 @@
+diff --git a/src/diff.rs b/src/diff.rs
+index ebde8c3..5db3c65 100644
+--- a/src/diff.rs
++++ b/src/diff.rs
+@@ -33,6 +33,7 @@ impl DiffContext {
+                 sources: None,
+                 inputs: None,
+                 env: None,
++                structured_attrs: None,
+             });
+         }
+ 
+@@ -45,6 +46,8 @@ impl DiffContext {
+         let sources = self.diff_sources(&drv1.input_sources, &drv2.input_sources)?;
+         let inputs = self.diff_inputs(&drv1.input_derivations, &drv2.input_derivations)?;
+         let env = self.diff_environment(&drv1.env, &drv2.env);
++        let structured_attrs =
++            self.diff_structured_attrs(&drv1.structured_attrs, &drv2.structured_attrs);
+ 
+         Ok(DerivationDiff {
+             original: drv1.clone(),
+@@ -56,6 +59,7 @@ impl DiffContext {
+             sources,
+             inputs,
+             env,
++            structured_attrs,
+         })
+     }
+ 
+@@ -417,6 +421,53 @@ impl DiffContext {
+         if diffs.is_empty() { None } else { Some(diffs) }
+     }
+ 
++    fn diff_structured_attrs(
++        &self,
++        attrs1: &serde_json::Map<String, serde_json::Value>,
++        attrs2: &serde_json::Map<String, serde_json::Value>,
++    ) -> Option<EnvironmentDiff> {
++        use serde_json::Value;
++
++        // A string is shown as its content, like an env var. Any other value
++        // is shown as JSON on one line.
++        fn show(value: &Value) -> Vec<u8> {
++            match value {
++                Value::String(s) => s.clone().into_bytes(),
++                other => other.to_string().into_bytes(),
++            }
++        }
++
++        let mut diffs = BTreeMap::new();
++
++        let all_keys: BTreeSet<_> = attrs1.keys().chain(attrs2.keys()).collect();
++
++        for key in all_keys {
++            let diff = match (attrs1.get(key), attrs2.get(key)) {
++                (Some(v1), Some(v2)) if v1 != v2 => {
++                    let (old, new) = match (v1, v2) {
++                        (Value::String(s1), Value::String(s2)) => {
++                            (s1.clone().into_bytes(), s2.clone().into_bytes())
++                        }
++                        // Pretty-printed so that a change inside a list or an
++                        // attribute set is a line diff. A string stays quoted
++                        // here, which tells "3" from 3.
++                        _ => (
++                            format!("{v1:#}").into_bytes(),
++                            format!("{v2:#}").into_bytes(),
++                        ),
++                    };
++                    EnvVarDiff::Changed(StringDiff { old, new })
++                }
++                (Some(v), None) => EnvVarDiff::Removed(show(v)),
++                (None, Some(v)) => EnvVarDiff::Added(show(v)),
++                _ => continue,
++            };
++            diffs.insert(key.clone().into_bytes(), Some(diff));
++        }
++
++        if diffs.is_empty() { None } else { Some(diffs) }
++    }
++
+     fn diff_bytes(&self, s1: &[u8], s2: &[u8]) -> Option<StringDiff> {
+         if s1 == s2 {
+             None
+diff --git a/src/parser.rs b/src/parser.rs
+index cdfef30..46490b7 100644
+--- a/src/parser.rs
++++ b/src/parser.rs
+@@ -95,6 +95,7 @@ fn convert_derivation(
+         .iter()
+         .map(|(k, v)| (k.to_vec(), v.to_vec()))
+         .collect();
++    let structured_attrs = drv.structured_attrs.map(|sa| sa.attrs).unwrap_or_default();
+ 
+     Derivation {
+         outputs,
+@@ -104,6 +105,7 @@ fn convert_derivation(
+         builder,
+         args,
+         env,
++        structured_attrs,
+     }
+ }
+ 
+diff --git a/src/render.rs b/src/render.rs
+index 4e409f4..92e843d 100644
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -86,6 +86,7 @@ impl Renderer {
+             sources,
+             inputs,
+             env,
++            structured_attrs,
+             ..
+         } = diff;
+ 
+@@ -183,6 +184,17 @@ impl Renderer {
+             }
+         }
+ 
++        if let Some(attr_diffs) = structured_attrs {
++            self.write_section(&mut output, b"Structured attributes", indent);
++            for (key, attr_diff) in attr_diffs {
++                if let Some(attr_diff) = attr_diff {
++                    self.write_indent(&mut output, indent + 2);
++                    extend!(output, key, b":\n");
++                    self.format_env_var_diff(&mut output, attr_diff, indent + 4);
++                }
++            }
++        }
++
+         output
+     }
+ 
+@@ -652,6 +664,7 @@ mod tests {
+             builder: Vec::new(),
+             args: Vec::new(),
+             env: Default::default(),
++            structured_attrs: Default::default(),
+         }
+     }
+ 
+@@ -677,6 +690,7 @@ mod tests {
+             sources: None,
+             inputs: None,
+             env: None,
++            structured_attrs: None,
+         };
+         let inputs = InputsDiff {
+             added: Default::default(),
+@@ -721,6 +735,7 @@ mod tests {
+             sources: None,
+             inputs: None,
+             env: None,
++            structured_attrs: None,
+         };
+         let inputs = InputsDiff {
+             added: Default::default(),
+@@ -812,6 +827,7 @@ mod tests {
+             sources: None,
+             inputs: None,
+             env: Some(env),
++            structured_attrs: None,
+         };
+ 
+         let quiet = Renderer::new(RenderOptions {
+diff --git a/src/types.rs b/src/types.rs
+index 24b9f95..406c06f 100644
+--- a/src/types.rs
++++ b/src/types.rs
+@@ -51,6 +51,10 @@ pub struct Derivation {
+     pub builder: Vec<u8>,
+     pub args: Vec<Vec<u8>>,
+     pub env: BTreeMap<Vec<u8>, Vec<u8>>,
++    /// Attributes of a derivation with `__structuredAttrs = true`. They are
++    /// stored in the `__json` env var of the .drv file, not in `env`. Empty
++    /// for a derivation without structured attributes.
++    pub structured_attrs: serde_json::Map<String, serde_json::Value>,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq, Eq)]
+@@ -71,6 +75,7 @@ pub struct DerivationDiff {
+     pub sources: Option<SourcesDiff>,
+     pub inputs: Option<InputsDiff>,
+     pub env: Option<EnvironmentDiff>,
++    pub structured_attrs: Option<EnvironmentDiff>,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq)]
+diff --git a/tests/snapshot_test.rs b/tests/snapshot_test.rs
+index a431ea5..f6ef291 100644
+--- a/tests/snapshot_test.rs
++++ b/tests/snapshot_test.rs
+@@ -76,6 +76,18 @@ fn test_identical_derivations() {
+     assert_snapshot!(output);
+ }
+ 
++#[test]
++fn test_structured_attrs_diff_snapshot() {
++    // With `__structuredAttrs = true` the attributes live in the `__json`
++    // env var, which the parser moves out of the environment. A difference
++    // there must still be reported.
++    let output = run_nix_diff(
++        "structured-attrs-v1/default.nix",
++        "structured-attrs-v2/default.nix",
++    );
++    assert_snapshot!(output);
++}
++
+ #[test]
+ fn test_hello_diff_with_context() {
+     let tests_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests");
+diff --git a/tests/snapshots/snapshot_test__structured_attrs_diff_snapshot.snap b/tests/snapshots/snapshot_test__structured_attrs_diff_snapshot.snap
+new file mode 100644
+index 0000000..24cde32
+--- /dev/null
++++ b/tests/snapshots/snapshot_test__structured_attrs_diff_snapshot.snap
+@@ -0,0 +1,31 @@
++---
++source: tests/snapshot_test.rs
++expression: output
++---
++--- /nix/store/HASH-structured-attrs.drv
+++++ /nix/store/HASH-structured-attrs.drv
++Structured attributes:
++  addedAttr:
++    + {"nested":true}
++  removedAttr:
++    - gone in v2
++  retries:
++    - "3"
++    + 3
++  script:
++      echo "Starting"
++    - echo "Building v1"
++    + echo "Building v2"
++      echo "Done"
++  settings:
++      {
++        "enable": true,
++        "ports": [
++    -     80
++    +     80,
++    +     443
++        ]
++      }
++  version:
++    - 1.0
++    + 2.0
+diff --git a/tests/structured-attrs-v1/default.nix b/tests/structured-attrs-v1/default.nix
+new file mode 100644
+index 0000000..ccbc1f9
+--- /dev/null
++++ b/tests/structured-attrs-v1/default.nix
+@@ -0,0 +1,24 @@
++builtins.derivation {
++  name = "structured-attrs";
++  system = builtins.currentSystem;
++  builder = "/bin/sh";
++  args = [
++    "-c"
++    "echo hello"
++  ];
++
++  __structuredAttrs = true;
++
++  version = "1.0";
++  retries = "3";
++  removedAttr = "gone in v2";
++  settings = {
++    enable = true;
++    ports = [ 80 ];
++  };
++  script = ''
++    echo "Starting"
++    echo "Building v1"
++    echo "Done"
++  '';
++}
+diff --git a/tests/structured-attrs-v2/default.nix b/tests/structured-attrs-v2/default.nix
+new file mode 100644
+index 0000000..523d5c6
+--- /dev/null
++++ b/tests/structured-attrs-v2/default.nix
+@@ -0,0 +1,29 @@
++builtins.derivation {
++  name = "structured-attrs";
++  system = builtins.currentSystem;
++  builder = "/bin/sh";
++  args = [
++    "-c"
++    "echo hello"
++  ];
++
++  __structuredAttrs = true;
++
++  version = "2.0";
++  retries = 3;
++  addedAttr = {
++    nested = true;
++  };
++  settings = {
++    enable = true;
++    ports = [
++      80
++      443
++    ];
++  };
++  script = ''
++    echo "Starting"
++    echo "Building v2"
++    echo "Done"
++  '';
++}
