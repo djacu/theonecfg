@@ -1,5 +1,9 @@
-{ runCommand, noctalia-dev-community-plugins }:
+{ applyPatches, noctalia-dev-community-plugins }:
 
-runCommand "noctalia-community-plugin-nix-search" { } ''
-  cp -r ${noctalia-dev-community-plugins}/nix-search $out
-''
+applyPatches {
+  name = "noctalia-community-plugin-nix-search";
+  src = "${noctalia-dev-community-plugins}/nix-search";
+  # Lets the index rebuild after a refresh was killed part-way; see the
+  # patch header.
+  patches = [ ./live-refresh-lock.patch ];
+}
