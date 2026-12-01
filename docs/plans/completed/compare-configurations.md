@@ -1,6 +1,6 @@
 # Plan: a tool that compares what two revisions build
 
-**Status:** Proposed
+**Status:** Completed 2026-11-30; the tool is `pkgs.theonecfg-compare-configurations`. What was built differently from the first design is listed under "As built".
 **Started:** 2026-11-30
 **Owner:** djacu
 **Branch:** `djacu/compare-configurations`
@@ -114,6 +114,18 @@ check phase runs them on small made-up inputs.
 `README.md` gets a section on the tool. `CLAUDE.md` gets one line: check a
 refactor with it before opening a PR.
 
+## As built
+
+- A root cause is a store path, not only a derivation: a changed patch or
+  script is reported by its own name. `--explain` runs `diff` on such a
+  pair and `nix-diff` on a pair of derivations.
+- `--expect NAME` also matches a changed flake input by its input path.
+- The two revisions are evaluated at the same time.
+- A revision with none of the four jobset files is trouble, exit status 2.
+- Lists are cut short where an input bump makes them long: eight names per
+  changed job and in the result line, and a count in place of the old
+  candidates when more than three paths share a root cause's name.
+
 ## Verification
 
 1. `OLD` = the parent of the merge of #67, `NEW` = that merge: the only
@@ -122,15 +134,29 @@ refactor with it before opening a PR.
    exit status 0. With `--explain` the output shows the `text` attribute
    changing.
 1. `OLD` = `NEW`: exit status 0, nothing evaluated.
-1. `main` against this branch: the only difference is the job for
-   `nix-diff-rs` and the tool's own job, both only in `NEW`.
+1. The branch point against this branch: the only differences are the jobs
+   for `nix-diff-rs` and for the tool, both only in `NEW`. (`main` itself
+   moved during the work and differs in more.)
 1. After a run, `git worktree list` shows no temporary worktree, also when
    the run is interrupted.
 1. `nix build .#theonecfg-compare-configurations` passes, including its
    check phase.
 1. `nix flake check` and `nix fmt -- --ci` pass.
 
-## Left to the builder
+## Results
 
-- The exact layout of the printed report.
-- Whether the two evaluations run one after the other or at the same time.
+Run on 2026-11-30 on ilmenite.
+
+- Verification 1: as written. 31 jobs, 35 s.
+- Verification 2: as written.
+- Verification 3: with the package commit only, `packages.nix-diff-rs` is the
+  one difference.
+- Verification 4: no worktree and no temporary directory left after a normal
+  run, a bad revision, `SIGINT` and `SIGTERM` during evaluation.
+- Verifications 5 and 6: pass.
+- Across the input bump f777e6a: 16 pins changed, all 22 jobs changed, 317
+  root causes with 287 distinct names, 85 s. The scheelite job of both revisions needs
+  `--max-memory-size 8192`; with the default it is reported as failed to
+  evaluate and the exit status is 2.
+- A commit that adds a patch to a package (0d573ee): the patch file is the
+  root cause.
