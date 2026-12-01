@@ -19,5 +19,8 @@
     "discord"
     "discord-unwrapped"
     "slack"
+
+    # overlays/topLevel/winplot
+    "winplot"
   ];
 }
