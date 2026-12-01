@@ -1,9 +1,9 @@
 # Plan: Noctalia community plugins
 
-**Status:** Design approved 2026-11-29; implementation in progress
+**Status:** Completed 2026-11-30; all six plugins work on ilmenite, two with a carried patch that is also an open upstream pull request.
 **Started:** 2026-11-29
 **Owner:** djacu
-**Branch:** `djacu/noctalia-community-plugins`
+**Branch:** `djacu/noctalia-community-plugins` (#70); the nix-search patch went to `main` directly
 
 ## Summary
 
@@ -49,7 +49,19 @@ not touched: every plugin is reached by a key, the launcher, or runs headless.
   stripping the replaced defaults from niri's default config at build time,
   and hiding rows by hand in the panel. The patch is meant for a PR against
   `noctalia-dev/community-plugins`, where the plugin is developed now; the
-  author's own repository stopped at 0.2.6.
+  author's own repository stopped at 0.2.6. Upstream:
+  noctalia-dev/community-plugins#1655. Tracked in #71.
+- nix-search builds its list with a detached `nix-search-tv print` that
+  writes `keys.txt.tmp`, and starts no new build while that file exists. The
+  first switch made the running Noctalia load the plugin and start a build,
+  and the restart of `noctalia.service` that followed killed it, so `/nix`
+  returned no results. The package carries `live-refresh-lock.patch`: the
+  build records its pid, and a leftover temp file holds a new build back only
+  while that process is still running. Rejected: deleting a leftover temp
+  file when the service starts (a plugin reload during a live build would
+  start a second one), and deleting it from the systemd unit (leaves the
+  plugin broken upstream). Upstream: noctalia-dev/community-plugins#1665.
+  Tracked in #73.
 - Not included: the OCR plugin (its key needs a bar widget), any bar change.
 
 ## Tasks
@@ -76,6 +88,17 @@ not touched: every plugin is reached by a key, the launcher, or runs headless.
   dropped are the replaced binds; the plugin's niri self-test case counts 7
   of 5 with the new fixtures and the old service, 5 of 5 with the patch.
   Not checked offline: Noctalia's per-callback CPU budget.
-- [ ] 5. After a switch on ilmenite, in the live session: each key opens its
+- [x] 5. After a switch on ilmenite, in the live session: each key opens its
   panel, `/nix` returns results, a screencast turns Do Not Disturb on, the
   cheatsheet lists the binds from every included file.
+  Result: every key works (owner, 2026-11-29). The cheatsheet shows 132
+  bindings, one row per key, and its self-test passes. `/nix` returned no
+  results until the patch in task 7. A screen recording started at 21:42:25
+  on 2026-11-30 turned Do Not Disturb on in the same second, and it went off
+  within 2 seconds of the recording stopping; it was off before the test.
+- [x] 7. nix-search patch. Checked under a mock host with luau: upstream
+  starts no build with a leftover temp file, the patched service starts one
+  unless the recorded pid is a running build. On ilmenite, with a leftover
+  temp file and the pid of a process that did not exist, the refresh command
+  rebuilt the list in 2.6 seconds. Not run end to end: a Noctalia restart
+  during a build with the patch loaded.
