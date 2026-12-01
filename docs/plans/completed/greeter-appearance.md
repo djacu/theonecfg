@@ -1,6 +1,6 @@
 # Plan: make the greeter look and lay out like the session
 
-**Status:** Design, awaiting approval
+**Status:** Completed 2026-12-01 and checked at the work desk; the check at the home desk is still open. What was built differently from the first design is listed under "As built".
 **Started:** 2026-12-01
 **Owner:** djacu
 **Branch:** `djacu/greeter-appearance`
@@ -142,8 +142,7 @@ builder's call, not asked for:
 
 - The laptop panel gets scale 1.7, as in the session. The greeter draws it
   at scale 2 today (its log on 2026-11-30).
-- The Samsung gets no scale entry. The greeter already draws it at scale 1
-  (its log on 2026-12-01), as the session does.
+- The Samsung gets no scale entry. This was wrong; see "As built".
 
 The identifiers are the names `niri msg outputs` reports. The greeter's
 compositor builds its own from the same EDID fields ("make model serial"),
@@ -236,3 +235,52 @@ own with the existing `[clock].position`; the owner decides at the check.
 1. At the home desk, when next there: the Dells are arranged as in the
    session, the left one is in portrait the right way up, and each shows
    its own wallpaper.
+
+## As built
+
+- The greeter's host settings are in a file of their own,
+  `nixosConfigurations/ilmenite/greeter.nix`, which holds the four monitor
+  names once.
+- The login panel's position has two settings, one for each direction, as
+  the owner chose. The niri module sets the vertical one to `0.78`.
+- The Samsung has a scale entry of 1. Without one the greeter works a
+  scale out from the monitor's size, 1.44 for the Samsung. The design said
+  it already drew the Samsung at scale 1; that came from a log line that
+  reports the output's integer scale as first announced, not the scale the
+  greeter applies.
+- A third patch was needed. A monitor behind a dock is described to the
+  login screen as "make model serial (DP-1 via DP)", and the greeter's code
+  for deriving a monitor's identifier knew only the "(DP-1)" ending. The
+  login screen therefore did not match the Samsung's wallpaper key and
+  showed the laptop's wallpaper stretched over it, which looked blurred.
+  The scale and layout settings were not affected: they are matched in the
+  greeter's compositor, which has the serial as a field of its own. The
+  patch is a fix to upstream's code and stands on upstream's main branch by
+  itself.
+- The nixpkgs package does not run the greeter's tests. The new and
+  changed tests were run in the clone, with the build inputs of this
+  repo's package.
+
+## Results
+
+Run on 2026-12-01 on ilmenite, at the work desk (Samsung Odyssey G95NC
+behind an Anker Thunderbolt dock).
+
+- Verification 1: each of the three patches had a test that failed before
+  the change and passed after it. The greeter's suite passed on each
+  branch: 23 tests with the wallpaper key and panel position patches, 21
+  with the identifier fix on main. The changed source files pass
+  `clang-format` 21.1.8 from this repo's pin; upstream's own code does not
+  pass that version everywhere, so its pinned version may differ.
+- Verifications 2 to 4 and 6: pass.
+- Verification 5: 39 jobs the same, `packages.theonecfg-wallpapers` new,
+  and the ilmenite system and the ilmenite home the only changed jobs. The
+  greeter is not a job of its own.
+- Verification 7, by the owner over four boots: Nord colours; the laptop
+  panel with its wallpaper at scale 1.7; the shell's wallpapers unchanged
+  and `niri msg outputs` with scale 1.7 for the laptop panel; the login
+  panel between the two logos at `0.78`. The Samsung's own wallpaper,
+  sharp, only with the third patch: the first check passed on the laptop's
+  wallpaper stretched over the Samsung, whose logo is also whole.
+- Verification 8, the home desk: not done. The two Dells are behind a KVM,
+  so the third patch is likely needed for them as well.
