@@ -20,8 +20,10 @@ in
   services.displayManager.noctalia-greeter.settings.output = {
     layout = "${dellMain}:1440,560; ${dellPortrait}:0,0;";
     transforms = "${dellPortrait}:270;";
-    # The Samsung has no entry: the greeter picks scale 1 for it by itself.
-    scales = "${dellMain}:1.5; ${dellPortrait}:1.5; ${laptop}:1.7;";
+    # A monitor without an entry gets a scale worked out from its size, which
+    # for the Samsung is 1.44. The session draws it at 1, and so does its
+    # wallpaper, made for 7680x2160 pixels.
+    scales = "${samsung}:1; ${dellMain}:1.5; ${dellPortrait}:1.5; ${laptop}:1.7;";
   };
 
   # Each monitor's own wallpaper, as in the Noctalia home module. A key that
