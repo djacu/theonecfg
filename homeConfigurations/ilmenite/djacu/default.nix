@@ -12,13 +12,13 @@
   theonecfg.programs.noctalia.enable = true;
   theonecfg.programs.luciole.enable = true;
 
-  # Per-monitor settings. External monitors are matched by manufacturer,
-  # model and serial so they follow the monitor across ports; the laptop
-  # panel has no serial and is matched by its connector. The names are as
+  # Per-monitor settings. Monitors are matched by manufacturer, model and
+  # serial, so the external ones follow the monitor across ports; the laptop
+  # panel has no serial, which niri calls "Unknown". The names are as
   # `niri msg outputs` reports them (Samsung checked 2026-11-25, Dells
-  # 2026-11-27).
+  # 2026-11-27, laptop panel 2026-12-01).
   wayland.windowManager.niri.extraConfig = ''
-    output "eDP-1" {
+    output "China Star Optoelectronics Technology Co., Ltd MND508ZB1-1 Unknown" {
         scale 1.7
         layout {
             preset-column-widths {
