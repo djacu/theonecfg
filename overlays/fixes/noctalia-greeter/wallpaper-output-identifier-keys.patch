@@ -1,0 +1,368 @@
+From 3f5f07a47846c5ce14eceb4888a272f0929ab598 Mon Sep 17 00:00:00 2001
+From: Daniel Baker <dan@djacu.dev>
+Date: Tue, 1 Dec 2026 12:15:56 -0800
+Subject: [PATCH] feat(wallpaper): match per-output wallpapers by stable
+ identifier
+
+A key of [appearance.wallpapers] may now be a stable output identifier,
+as the entries of [output] settings already may, so a wallpaper follows
+its monitor when the connector name changes. The connector's own entry
+still wins. Of several identifier keys that match, the first in key
+order is used.
+
+Assisted-by: Claude Code (claude-fable-5-2)
+---
+ docs/user/configuration.md             |  2 +-
+ docs/user/displays.md                  |  4 +-
+ docs/user/sync.md                      |  2 +-
+ examples/greeter.toml                  |  5 +-
+ meson.build                            | 13 ++++
+ src/greeter/appearance_config.h        | 20 +++++-
+ src/greeter/greeter.cpp                | 12 +++-
+ src/greeter/greeter_surface.cpp        | 22 +++++--
+ src/greeter/greeter_surface.h          |  6 +-
+ tests/wallpaper_output_lookup_test.cpp | 87 ++++++++++++++++++++++++++
+ 10 files changed, 160 insertions(+), 13 deletions(-)
+ create mode 100644 tests/wallpaper_output_lookup_test.cpp
+
+diff --git a/docs/user/configuration.md b/docs/user/configuration.md
+index c1bca11..7e39217 100644
+--- a/docs/user/configuration.md
++++ b/docs/user/configuration.md
+@@ -68,7 +68,7 @@ Set these keys in `greeter.toml`. A command-line `--session` or `--user` value t
+ | `[appearance].font_family` | Fontconfig family for the Synced appearance |
+ | `[appearance.palette]` | Complete Synced palette; takes precedence over Sync appearance |
+ | `[appearance.wallpaper]` | Default wallpaper `path`, `fill_mode`, `fill_color`, `blur`, and `tint`; `fill_color` also works without an image, `fill_mode` accepts `center`, `crop`, `fit`, `stretch`, `repeat`, or `span`, and `blur`/`tint` take an intensity from `0.0` (off, default) to `1.0` |
+-| `[appearance.wallpapers.<connector>]` | Per-output wallpaper override using the same fill modes |
++| `[appearance.wallpapers.<output>]` | Per-output wallpaper override using the same fill modes; the key is a connector name or a quoted [stable identifier](displays.md#find-connector-names), and a connector key wins |
+ | `[clock].enabled` | Show the clock; defaults to `true` |
+ | `[clock].position` | `above-panel` (default), `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, or `bottom-right` |
+ | `[clock].time_format` | Time line format; defaults to `{:%H:%M}` |
+diff --git a/docs/user/displays.md b/docs/user/displays.md
+index 3c97a6f..bb84e24 100644
+--- a/docs/user/displays.md
++++ b/docs/user/displays.md
+@@ -32,8 +32,8 @@ noctalia-greeter outputs --details
+ The first column is the connector name, such as `DP-1` or `HDMI-A-1`. When the
+ display exposes EDID identity data, the second column is a stable identifier
+ made from its manufacturer, model, and serial number. Either value can be used
+-for `[output].name` and for entries in `layout`, `transforms`, and `scales`.
+-Per-output wallpaper entries continue to use connector names.
++for `[output].name`, for entries in `layout`, `transforms`, and `scales`, and
++as the key of a per-output wallpaper entry.
+ 
+ ## Choose which monitors show the greeter
+ 
+diff --git a/docs/user/sync.md b/docs/user/sync.md
+index fb9a98a..ca13d6e 100644
+--- a/docs/user/sync.md
++++ b/docs/user/sync.md
+@@ -97,7 +97,7 @@ With a current Shell and greeter:
+ | `[appearance.palette]`, `theme_mode`, `corner_radius_scale`, `font_family` | Synced colors and UI styling         |
+ | `[output].layout`, `transforms`, `scales`                                  | Synced monitor arrangement           |
+ 
+-Each greeter view uses the wallpaper for its connector when one exists, then falls back to `[appearance.wallpaper]`. A connector pinned with `[output].name` uses its matching entry. See [Displays](displays.md) for connector and layout settings.
++Each greeter view uses the wallpaper for its connector when one exists, then the first entry in key order whose key is a stable identifier of its monitor, then falls back to `[appearance.wallpaper]`. Sync writes connector keys; an identifier key is one you declare in `greeter.toml`, quoted when it contains spaces or dots, such as `[appearance.wallpapers."Dell Inc. DELL U2723QE ABC123"]`. A connector pinned with `[output].name` uses its matching entry. See [Displays](displays.md) for connector and layout settings.
+ 
+ You do not need to add wallpaper keys to `greeter.toml` for Sync. To override
+ them declaratively, use an absolute image path or `color:#RRGGBB`; `fill_color`
+diff --git a/examples/greeter.toml b/examples/greeter.toml
+index 80ace2d..b035619 100644
+--- a/examples/greeter.toml
++++ b/examples/greeter.toml
+@@ -70,10 +70,13 @@ fill_mode = "crop"
+ # blur = 0.75
+ # tint = 0.4
+ 
+-# Optional per-connector wallpapers (overrides [appearance.wallpaper] for that output):
++# Optional per-output wallpapers (overrides [appearance.wallpaper] for that output). The key is a
++# connector name or a quoted stable identifier from `noctalia-greeter outputs --details`:
+ # [appearance.wallpapers.DP-1]
+ # path = "/var/lib/noctalia-greeter/wallpaper-DP-1.webp"
+ # fill_mode = "crop"
++# [appearance.wallpapers."Dell Inc. DELL U2723QE ABC123"]
++# path = "/usr/share/backgrounds/portrait.webp"
+ 
+ [clock]
+ # Show the clock (default true). The default position centers it above the login panel.
+diff --git a/meson.build b/meson.build
+index 31cfd56..ce7ec2f 100644
+--- a/meson.build
++++ b/meson.build
+@@ -500,6 +500,19 @@ output_identity_test = executable(
+ 
+ test('output-identity', output_identity_test)
+ 
++wallpaper_output_lookup_test = executable(
++  'wallpaper-output-lookup-test',
++  sources: files(
++    'tests/wallpaper_output_lookup_test.cpp',
++    'src/config/output_identity.c',
++  ),
++  include_directories: include_directories('src'),
++  cpp_args: ['-Wall', '-Wextra', '-Wpedantic', '-Wconversion', '-Wshadow'],
++  build_by_default: false,
++)
++
++test('wallpaper-output-lookup', wallpaper_output_lookup_test)
++
+ test(
+   'compositor-headless-layout',
+   find_program('sh'),
+diff --git a/src/greeter/appearance_config.h b/src/greeter/appearance_config.h
+index 925b69d..816e0f8 100644
+--- a/src/greeter/appearance_config.h
++++ b/src/greeter/appearance_config.h
+@@ -4,6 +4,7 @@
+ #include "ui/palette.h"
+ 
+ #include <filesystem>
++#include <functional>
+ #include <optional>
+ #include <string>
+ #include <string_view>
+@@ -24,13 +25,30 @@ struct GreeterWallpaperAppearance {
+   std::optional<GreeterOutputWallpaper> wallpaper;
+   std::unordered_map<std::string, GreeterOutputWallpaper> wallpapersByOutput;
+ 
+-  [[nodiscard]] std::optional<GreeterOutputWallpaper> wallpaperForOutput(std::string_view outputName) const {
++  // A key is a connector name or a stable output identifier. The connector's own entry wins;
++  // otherwise the first entry in key order that matchesIdentifier accepts.
++  [[nodiscard]] std::optional<GreeterOutputWallpaper> wallpaperForOutput(
++      std::string_view outputName, const std::function<bool(std::string_view)>& matchesIdentifier = {}
++  ) const {
+     if (!outputName.empty()) {
+       const auto it = wallpapersByOutput.find(std::string(outputName));
+       if (it != wallpapersByOutput.end()) {
+         return it->second;
+       }
+     }
++    if (matchesIdentifier) {
++      const std::string* matchedKey = nullptr;
++      const GreeterOutputWallpaper* matched = nullptr;
++      for (const auto& [key, outputWallpaper] : wallpapersByOutput) {
++        if ((matchedKey == nullptr || key < *matchedKey) && matchesIdentifier(key)) {
++          matchedKey = &key;
++          matched = &outputWallpaper;
++        }
++      }
++      if (matched != nullptr) {
++        return *matched;
++      }
++    }
+     return wallpaper;
+   }
+ };
+diff --git a/src/greeter/greeter.cpp b/src/greeter/greeter.cpp
+index 2877b0d..c630458 100644
+--- a/src/greeter/greeter.cpp
++++ b/src/greeter/greeter.cpp
+@@ -259,6 +259,9 @@ void Greeter::syncOutputWindows() {
+   struct TargetOutput {
+     wl_output* output = nullptr;
+     std::string name;
++    std::string make;
++    std::string model;
++    std::string description;
+     std::optional<WaylandOutputLayout> layout;
+   };
+   std::vector<TargetOutput> targets;
+@@ -268,6 +271,9 @@ void Greeter::syncOutputWindows() {
+           TargetOutput{
+               .output = output->output,
+               .name = output->name,
++              .make = output->make,
++              .model = output->model,
++              .description = output->description,
+               .layout = m_client->logicalLayoutForOutput(output->output),
+           }
+       );
+@@ -334,7 +340,9 @@ void Greeter::syncOutputWindows() {
+     }
+ 
+     view.window->bindOutput(targets[index].output);
+-    view.surface->setBoundOutputName(targets[index].name);
++    view.surface->setBoundOutput(
++        targets[index].name, targets[index].make, targets[index].model, targets[index].description
++    );
+     view.output = targets[index].output;
+     kLog.info("greeter view for output '{}'", targets[index].name.empty() ? "?" : targets[index].name.c_str());
+ 
+@@ -385,7 +393,7 @@ void Greeter::syncOutputWindows() {
+ 
+   for (std::size_t i = 0; i < targets.size(); ++i) {
+     m_views[i].window->bindOutput(targets[i].output);
+-    m_views[i].surface->setBoundOutputName(targets[i].name);
++    m_views[i].surface->setBoundOutput(targets[i].name, targets[i].make, targets[i].model, targets[i].description);
+     m_views[i].surface->setWallpaperSpanParams(greeter::computeWallpaperSpanParams(spanOutputs, i));
+     m_views[i].window->matchOutputLogicalSize();
+     if (m_sceneReady) {
+diff --git a/src/greeter/greeter_surface.cpp b/src/greeter/greeter_surface.cpp
+index 8fc3a68..82744e7 100644
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -1,6 +1,7 @@
+ #include "greeter/greeter_surface.h"
+ 
+ #include "accounts/accounts_icon.h"
++#include "config/output_identity.h"
+ #include "core/key_modifiers.h"
+ #include "core/key_symbols.h"
+ #include "core/log.h"
+@@ -1959,11 +1960,17 @@ std::optional<std::size_t> GreeterSurface::findSchemeIndex(const std::string_vie
+   return std::nullopt;
+ }
+ 
+-void GreeterSurface::setBoundOutputName(std::string outputName) {
+-  if (m_boundOutputName == outputName) {
++void GreeterSurface::setBoundOutput(std::string name, std::string make, std::string model, std::string description) {
++  if (m_boundOutputName == name
++      && m_boundOutputMake == make
++      && m_boundOutputModel == model
++      && m_boundOutputDescription == description) {
+     return;
+   }
+-  m_boundOutputName = std::move(outputName);
++  m_boundOutputName = std::move(name);
++  m_boundOutputMake = std::move(make);
++  m_boundOutputModel = std::move(model);
++  m_boundOutputDescription = std::move(description);
+   applyConfiguredWallpaper();
+   requestLayout();
+ }
+@@ -1995,7 +2002,14 @@ void GreeterSurface::applyConfiguredWallpaper() {
+     return;
+   }
+ 
+-  const auto wallpaper = m_wallpaperAppearance->wallpaperForOutput(m_boundOutputName);
++  const auto wallpaper =
++      m_wallpaperAppearance->wallpaperForOutput(m_boundOutputName, [this](std::string_view identifier) {
++        const std::string value(identifier);
++        return greeter_output_identifier_matches(
++            m_boundOutputName.c_str(), m_boundOutputMake.c_str(), m_boundOutputModel.c_str(), nullptr,
++            m_boundOutputDescription.c_str(), value.c_str()
++        );
++      });
+   if (!wallpaper.has_value()) {
+     clearWallpaperDisplay();
+     return;
+diff --git a/src/greeter/greeter_surface.h b/src/greeter/greeter_surface.h
+index c2ad6b9..06807ac 100644
+--- a/src/greeter/greeter_surface.h
++++ b/src/greeter/greeter_surface.h
+@@ -45,7 +45,8 @@ public:
+   void initialize(RenderContext* context);
+ 
+   void setWindow(GreeterWindow* window);
+-  void setBoundOutputName(std::string outputName);
++  // The output this view is on, as the greeter client sees it: connector name and identity.
++  void setBoundOutput(std::string name, std::string make, std::string model, std::string description);
+   void setWallpaperSpanParams(const WallpaperSpanParams& params);
+   void setGreetdClient(GreetdClient* client);
+   void setUsername(const std::string& username);
+@@ -280,6 +281,9 @@ private:
+   std::string m_loadedHeaderAvatarPath;
+   int m_loadedHeaderAvatarPixelSize = 0;
+   std::string m_boundOutputName;
++  std::string m_boundOutputMake;
++  std::string m_boundOutputModel;
++  std::string m_boundOutputDescription;
+   std::string m_wallpaperPath;
+   WallpaperFillMode m_wallpaperFillMode = WallpaperFillMode::Crop;
+   Color m_wallpaperFillColor = rgba(0.0f, 0.0f, 0.0f, 0.0f);
+diff --git a/tests/wallpaper_output_lookup_test.cpp b/tests/wallpaper_output_lookup_test.cpp
+new file mode 100644
+index 0000000..fbe9f18
+--- /dev/null
++++ b/tests/wallpaper_output_lookup_test.cpp
+@@ -0,0 +1,87 @@
++#include "config/output_identity.h"
++#include "greeter/appearance_config.h"
++
++#include <cstdio>
++#include <functional>
++#include <optional>
++#include <string>
++#include <string_view>
++
++namespace {
++  int failures = 0;
++
++  void expect(bool condition, const char* message) {
++    if (!condition) {
++      std::fprintf(stderr, "FAIL: %s\n", message);
++      ++failures;
++    }
++  }
++
++  GreeterOutputWallpaper wallpaperAt(const char* path) {
++    GreeterOutputWallpaper wallpaper;
++    wallpaper.path = path;
++    return wallpaper;
++  }
++
++  // The greeter client sees the connector, make, model and description of an output, not its serial.
++  std::function<bool(std::string_view)> matcher(const char* connector, const char* make, const char* model) {
++    const std::string description = std::string(make) + ' ' + model + " ABC123 (" + connector + ')';
++    return [=](std::string_view identifier) {
++      const std::string value(identifier);
++      return greeter_output_identifier_matches(connector, make, model, nullptr, description.c_str(), value.c_str());
++    };
++  }
++
++  std::string pathFor(const GreeterWallpaperAppearance& appearance, const char* connector) {
++    const auto wallpaper = appearance.wallpaperForOutput(connector, matcher(connector, "Dell Inc.", "DELL U2723QE"));
++    return wallpaper.has_value() ? wallpaper->path : std::string("(none)");
++  }
++} // namespace
++
++int main() {
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpaper = wallpaperAt("default");
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE ABC123", wallpaperAt("by-identifier"));
++    expect(pathFor(appearance, "DP-3") == "by-identifier", "a stable identifier key selects the output's wallpaper");
++    expect(pathFor(appearance, "DP-1") == "by-identifier", "the identifier follows the monitor to another connector");
++  }
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpaper = wallpaperAt("default");
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE ABC123", wallpaperAt("by-identifier"));
++    appearance.wallpapersByOutput.emplace("DP-3", wallpaperAt("by-connector"));
++    expect(pathFor(appearance, "DP-3") == "by-connector", "the connector's own key wins over an identifier key");
++    expect(pathFor(appearance, "DP-1") == "by-identifier", "another connector still matches by identifier");
++  }
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpaper = wallpaperAt("default");
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE XYZ789", wallpaperAt("other-monitor"));
++    appearance.wallpapersByOutput.emplace("DP-2", wallpaperAt("other-connector"));
++    expect(pathFor(appearance, "DP-3") == "default", "an output no key matches gets the default wallpaper");
++  }
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE XYZ789", wallpaperAt("other-monitor"));
++    expect(pathFor(appearance, "DP-3") == "(none)", "no match and no default gives no wallpaper");
++  }
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpaper = wallpaperAt("default");
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE ABC123", wallpaperAt("with-serial"));
++    appearance.wallpapersByOutput.emplace("Dell Inc. DELL U2723QE", wallpaperAt("make-and-model"));
++    expect(pathFor(appearance, "DP-3") == "make-and-model", "of several matching keys the first in key order is used");
++  }
++  {
++    GreeterWallpaperAppearance appearance;
++    appearance.wallpaper = wallpaperAt("default");
++    appearance.wallpapersByOutput.emplace("DP-3", wallpaperAt("by-connector"));
++    const auto wallpaper = appearance.wallpaperForOutput("DP-3", {});
++    expect(wallpaper.has_value() && wallpaper->path == "by-connector", "a connector key needs no identity");
++    const auto fallback = appearance.wallpaperForOutput("DP-1", {});
++    expect(fallback.has_value() && fallback->path == "default", "without identity only a connector key applies");
++  }
++
++  return failures == 0 ? 0 : 1;
++}
+-- 
+2.56.0
+
