@@ -25,6 +25,12 @@ in
           # monitor's width and height. It applies on top of the patch above.
           # Not proposed upstream yet.
           ./login-panel-position.patch
+          # A monitor behind a dock or KVM is described as
+          # "make model serial (DP-1 via DP)". The greeter only knew the
+          # "(DP-1)" form, so its login screen could not tell which monitor
+          # an identifier names and gave it the default wallpaper. The patch
+          # also accepts the "via" form. Not proposed upstream yet.
+          ./output-identifier-subconnector.patch
         ];
       });
 }
