@@ -1,0 +1,198 @@
+# Plan: make the greeter look and lay out like the session
+
+**Status:** Design, awaiting approval
+**Started:** 2026-12-01
+**Owner:** djacu
+**Branch:** `djacu/greeter-appearance`
+
+## Summary
+
+The login screen on ilmenite uses the greeter's default colours and
+wallpaper, places the monitors in connector order and does not turn the
+portrait monitor. Give it the session's Nord colours, each monitor's own
+wallpaper, and the session's arrangement, rotation and scale, all declared
+in the system configuration. Also match the laptop panel by its name in the
+niri configuration, like the other monitors.
+
+## Why
+
+The niri tuning list has "give the greeter the shell's wallpaper and
+colours" as an open item. The shell uses Noctalia's built-in Nord palette,
+dark, and one wallpaper per monitor, made for that monitor's pixels. The
+owner asked for the arrangement and rotation as well, for per-monitor
+wallpapers by a patch to the greeter, and for the niri output block that
+names `eDP-1` to be fixed.
+
+## Goals
+
+1. The greeter uses the Nord colours.
+1. Each monitor shows its own wallpaper at the greeter: the laptop panel,
+   the Samsung at the work desk and the two Dells at the home desk.
+1. At the home desk the greeter has the Dells where the session has them,
+   with the left one turned into portrait.
+1. Nothing is kept in mutable state: the look comes from the system
+   configuration alone.
+1. No monitor is identified by a connector name, in the greeter's settings
+   or in the niri configuration.
+
+## Non-goals
+
+- The avatar. It is a separate item on the tuning list.
+- `noctalia msg greeter-sync`. See Approaches.
+
+## Approaches
+
+For the colours and wallpaper:
+
+1. Declare them in `services.displayManager.noctalia-greeter.settings`.
+   Chosen by the owner. The greeter (1.7.1) has a built-in scheme named
+   `Nord` with the same dark colour values as the shell's, so no palette
+   has to be copied. Cost: the name "Nord" is in two places, the shell's
+   home module and the greeter's settings.
+1. `noctalia msg greeter-sync` with auto-sync and a polkit rule that lets
+   it run without a password. Not chosen: auto-sync runs only when the
+   shell's wallpaper, colours, theme mode or font change, and it records
+   the monitor layout, rotation and scale by connector name as they were at
+   that moment. It copies the per-monitor wallpaper keys as they are, and
+   ours are serial numbers, which the greeter does not match. Its state
+   lives in `/var/lib/noctalia-greeter`.
+
+For the wallpaper files, which the home module and now the system need:
+
+1. Move the four files into a package used by both. Chosen by the owner.
+1. Refer from the NixOS module to the files in the home module's
+   directory. Not chosen.
+
+For per-monitor wallpapers at the greeter:
+
+1. Patch the greeter so a key of `[appearance.wallpapers.<key>]` may be a
+   stable identifier (manufacturer, model, serial), as the keys of its
+   `[output]` settings already may. Chosen by the owner. The greeter's
+   documentation says these keys "continue to use connector names", and its
+   main branch is the same as 1.7.1 here.
+1. Keys by connector name. Not possible here: the two Dells swap `DP-1` and
+   `DP-2` between reconnects, and `DP-1` is the Samsung at the work desk.
+
+## Design
+
+### Wallpaper package
+
+`pkgs.theonecfg-wallpapers` in `overlays/topLevel/theonecfg-wallpapers/`
+holds the four SVG files, moved from `homeModules/programs/noctalia/` with
+their names unchanged, and installs them to
+`$out/share/backgrounds/theonecfg/`. The Noctalia home module takes its
+four paths from the package.
+
+### Colours and default wallpaper
+
+In `nixosModules/desktops/niri/module.nix`, next to the greeter's cursor
+theme:
+
+```nix
+settings.appearance = {
+  scheme = "Nord";
+  wallpaper.path = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg/wallpaper-2880x1920.svg";
+};
+```
+
+This is the laptop's wallpaper. It is also what a monitor with no entry of
+its own gets, as in the shell.
+
+### Greeter patch
+
+`overlays/fixes/noctalia-greeter/`, in the form of `overlays/fixes/noctalia/`:
+an `overlay.nix` that adds one patch and throws when the greeter's version
+is no longer 1.7.1.
+
+The patch changes the wallpaper lookup for an output: an entry whose key is
+the output's connector name wins, as today. Otherwise the first entry, in
+key order, whose key matches the output by the greeter's existing rule for
+identifiers (`greeter_output_identifier_matches`) is used. Otherwise the
+default wallpaper. The patch has a unit test for the lookup and changes the
+three places in `docs/user/` that describe the keys.
+
+It is written test-first in a clone at `~/dev/noctalia-dev/noctalia-greeter`
+on a branch from upstream's main, and carried here as a patch for 1.7.1.
+Whether to open a pull request upstream is the owner's decision after it
+works on the hardware; a tracking issue in this repo is drafted either way.
+
+### Arrangement, rotation, scale and per-monitor wallpapers
+
+Host knowledge, so in `nixosConfigurations/ilmenite/default.nix`:
+
+```nix
+services.displayManager.noctalia-greeter.settings = {
+  output = {
+    # An entry ends with ";": a list without one is split at spaces.
+    layout = "Dell Inc. DELL U2718Q 4K8X788B12UL:1440,560; Dell Inc. DELL U2718Q 4K8X788B1UUL:0,0;";
+    transforms = "Dell Inc. DELL U2718Q 4K8X788B1UUL:270;";
+    scales = "Dell Inc. DELL U2718Q 4K8X788B12UL:1.5; Dell Inc. DELL U2718Q 4K8X788B1UUL:1.5; China Star Optoelectronics Technology Co., Ltd MND508ZB1-1:1.7;";
+  };
+  appearance.wallpapers = {
+    "Samsung Electric Company Odyssey G95NC HNTY301614".path = ".../wallpaper-7680x2160.svg";
+    "Dell Inc. DELL U2718Q 4K8X788B12UL".path = ".../wallpaper-3840x2160.svg";
+    "Dell Inc. DELL U2718Q 4K8X788B1UUL".path = ".../wallpaper-2160x3840.svg";
+  };
+};
+```
+
+The values are the ones in the niri output blocks of
+`homeConfigurations/ilmenite/djacu/default.nix`. Two things here are the
+builder's call, not asked for:
+
+- The laptop panel gets scale 1.7, as in the session. The greeter draws it
+  at scale 2 today (its log on 2026-11-30).
+- The Samsung gets no scale entry. The greeter already draws it at scale 1
+  (its log on 2026-12-01), as the session does.
+
+The identifiers are the names `niri msg outputs` reports. The greeter's
+compositor builds its own from the same EDID fields ("make model serial"),
+but the strings it produces can only be seen by their effect at the login
+screen, so they are confirmed there. The laptop panel has no serial; the
+greeter accepts "make model" for it.
+
+### niri: the laptop panel by name
+
+In `homeConfigurations/ilmenite/djacu/default.nix` the block
+`output "eDP-1"` becomes
+`output "China Star Optoelectronics Technology Co., Ltd MND508ZB1-1 Unknown"`,
+and the comment that says the panel is matched by its connector goes. niri
+matches "make model serial" with `Unknown` for a missing part (checked in
+the source of niri 26.04, `niri-config/src/output.rs`).
+
+### Commits
+
+1. `docs/plans`: this design.
+1. `theonecfg-wallpapers: init`, with the home module's four paths.
+1. `nixosModules.theonecfg.desktops.niri`: the greeter's scheme and
+   default wallpaper.
+1. `overlays/fixes/noctalia-greeter`: the patch.
+1. `nixosConfigurations.ilmenite`: the greeter's arrangement, rotation and
+   scale.
+1. `nixosConfigurations.ilmenite`: the greeter's per-monitor wallpapers.
+1. `homeConfigurations.ilmenite-djacu`: the laptop panel by name.
+1. `docs/plans`: completion.
+
+## Verification
+
+1. In the clone: the new unit test fails before the change and passes
+   after it, and the greeter's own test suite and format check pass.
+1. `nix build .#noctalia-greeter` passes with the patch.
+1. The ilmenite system builds, and the `greeter.toml` it links holds the
+   settings above.
+1. The ilmenite home builds; niri's configuration is validated in that
+   build.
+1. `nix run .#theonecfg-compare-configurations -- main HEAD` shows the new
+   package job, the greeter package as changed, and as changed
+   configurations only the ilmenite system and the ilmenite home.
+1. `nix fmt -- --ci` and `nix flake check` pass.
+1. On the hardware at the work desk, after the owner's `nixos-rebuild switch`, `home-manager switch` and a logout:
+   - the greeter shows the Nord colours;
+   - the Samsung shows the 7680x2160 wallpaper with the whole logo, which
+     also shows that an identifier in niri's form matches at the greeter;
+   - with the lid open, the laptop panel shows its wallpaper at scale 1.7;
+   - in the session, the shell's wallpapers are as before and
+     `niri msg outputs` reports scale 1.7 for the laptop panel.
+1. At the home desk, when next there: the Dells are arranged as in the
+   session, the left one is in portrait the right way up, and each shows
+   its own wallpaper.
