@@ -160,6 +160,43 @@ and the comment that says the panel is matched by its connector goes. niri
 matches "make model serial" with `Unknown` for a missing part (checked in
 the source of niri 26.04, `niri-config/src/output.rs`).
 
+### Login panel position (added 2026-12-01)
+
+Found at the hardware check: the greeter draws its login panel at the
+centre of each monitor, where the wallpaper has the NixOS logo. The
+position is fixed in the greeter's code (1.7.1 and main); the clock, the
+power buttons and the scheme selector have position settings, the panel
+has none. The owner asked for a patch that puts the panel between the
+NixOS logo and the Noctalia logo at the bottom centre.
+
+A second patch in `overlays/fixes/noctalia-greeter/` adds two settings, as
+the owner chose: `[appearance].panel_horizontal_position` and
+`[appearance].panel_vertical_position`. Each says where the centre of the
+login panel sits, as a fraction of the monitor's width from the left or of
+its height from the top. The default `0.5` for both is today's centre. The
+panel is kept on the monitor: a value that would push it past the margin at
+an edge is limited there. A value that is not a number from 0 to 1 is
+ignored with a warning, as the greeter does for its other settings. The
+clock's default position is "above the panel", so it moves with it.
+
+A named position, as `power_buttons_position` has, was not chosen: "between
+the centre and the bottom" is not one of a fixed set of anchors, and the
+right place depends on the wallpaper.
+
+The patch has a unit test for the position arithmetic, and changes the
+configuration page and the example file. In the clone it is a second
+commit on top of the first, on its own branch, because both touch the same
+places in `meson.build`; for a pull request it would be moved onto main.
+
+The niri NixOS module sets the vertical value next to the wallpaper it
+belongs with; the horizontal one keeps its default. It starts at `0.78`,
+which by the sizes in the greeter's code puts the clock and the panel in
+the middle of the gap between the two logos on the laptop panel, the
+tightest screen, and is tuned at the login screen, on the laptop
+panel and the Samsung. If the clock then sits on the NixOS logo on the
+laptop panel, either the value goes up or the clock gets a place of its
+own with the existing `[clock].position`; the owner decides at the check.
+
 ### Commits
 
 1. `docs/plans`: this design.
@@ -171,6 +208,9 @@ the source of niri 26.04, `niri-config/src/output.rs`).
    scale.
 1. `nixosConfigurations.ilmenite`: the greeter's per-monitor wallpapers.
 1. `homeConfigurations.ilmenite-djacu`: the laptop panel by name.
+1. `docs/plans`: the login panel position, added to this design.
+1. `overlays/fixes/noctalia-greeter`: the second patch.
+1. `nixosModules.theonecfg.desktops.niri`: the login panel's position.
 1. `docs/plans`: completion.
 
 ## Verification
