@@ -23,6 +23,14 @@
     # later, no 6.18.y), and the udevadm monitor check described above the
     # ACAD udev rule.
     boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
+    # Temporary, for https://github.com/djacu/theonecfg/issues/72. Some
+    # reboots leave a firmware error record (BERT) for the next boot, and the
+    # journal stops before the kernel's last messages. With this the kernel
+    # dumps its log right before it resets the machine; efi_pstore stores
+    # the end of it and systemd-pstore moves it to /var/lib/systemd/pstore at
+    # the next boot. Every reboot writes EFI variables, so remove this when
+    # the trigger is known.
+    boot.kernelParams = [ "printk.always_kmsg_dump=1" ];
     boot.loader.systemd-boot.enable = true;
     boot.loader.efi.canTouchEfiVariables = true;
     boot.loader.efi.efiSysMountPoint = "/boot";
