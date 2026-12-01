@@ -96,6 +96,10 @@ not touched: every plugin is reached by a key, the launcher, or runs headless.
   results until the patch in task 7. A screen recording started at 21:42:25
   on 2026-11-30 turned Do Not Disturb on in the same second, and it went off
   within 2 seconds of the recording stopping; it was off before the test.
+  A Google Meet share of a whole screen at 21:46:34 the same day did the
+  same: on in the same second, off within 2 seconds of the share ending.
+  Not tried: sharing a single window, and switching what is shared during a
+  call.
 - [x] 7. nix-search patch. Checked under a mock host with luau: upstream
   starts no build with a leftover temp file, the patched service starts one
   unless the recorded pid is a running build. On ilmenite, with a leftover
