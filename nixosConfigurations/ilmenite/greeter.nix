@@ -1,12 +1,16 @@
+{ pkgs, ... }:
 let
 
   # Monitors are named by make, model and serial, as `niri msg outputs`
   # reports them: connector names change with the port, dock or KVM a
   # monitor is on. The laptop panel has no serial.
   laptop = "China Star Optoelectronics Technology Co., Ltd MND508ZB1-1";
+  samsung = "Samsung Electric Company Odyssey G95NC HNTY301614";
   # Home desk: the main screen, and left of it one turned into portrait.
   dellMain = "Dell Inc. DELL U2718Q 4K8X788B12UL";
   dellPortrait = "Dell Inc. DELL U2718Q 4K8X788B1UUL";
+
+  wallpapers = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg";
 
 in
 {
@@ -18,5 +22,14 @@ in
     transforms = "${dellPortrait}:270;";
     # The Samsung has no entry: the greeter picks scale 1 for it by itself.
     scales = "${dellMain}:1.5; ${dellPortrait}:1.5; ${laptop}:1.7;";
+  };
+
+  # Each monitor's own wallpaper, as in the Noctalia home module. A key that
+  # is not a connector name needs the patch in overlays/fixes/noctalia-greeter.
+  # The laptop panel gets the default wallpaper, set in the niri module.
+  services.displayManager.noctalia-greeter.settings.appearance.wallpapers = {
+    ${samsung}.path = "${wallpapers}/wallpaper-7680x2160.svg";
+    ${dellMain}.path = "${wallpapers}/wallpaper-3840x2160.svg";
+    ${dellPortrait}.path = "${wallpapers}/wallpaper-2160x3840.svg";
   };
 }
