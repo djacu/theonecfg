@@ -67,6 +67,21 @@
 
     services.zfs.autoScrub.enable = true;
 
+    # Temporary, for https://github.com/djacu/theonecfg/issues/72. The
+    # firmware's error record (BERT) is readable only during the boot that
+    # reports it, so keep a copy, named after the boot ID. Remove this
+    # together with the kernel parameter above.
+    systemd.services.bert-save = {
+      description = "Save the firmware's boot error record";
+      wantedBy = [ "multi-user.target" ];
+      unitConfig.ConditionPathExists = "/sys/firmware/acpi/tables/data/BERT";
+      serviceConfig = {
+        Type = "oneshot";
+        LogsDirectory = "bert";
+        ExecStart = "${pkgs.coreutils}/bin/cp /sys/firmware/acpi/tables/data/BERT /var/log/bert/%b.bin";
+      };
+    };
+
     time.timeZone = "America/Los_Angeles";
 
     users.mutableUsers = false;
