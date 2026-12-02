@@ -27,7 +27,8 @@ in
           # [shell].avatar_path reached AccountsService, where the greeter
           # reads the avatar, only when the picture was picked in the UI.
           # The patch also sends a path set in the config file, at startup
-          # and when the setting changes. Not proposed upstream yet.
+          # and when the setting changes:
+          # https://github.com/noctalia-dev/noctalia/pull/5612
           ./apply-avatar-path-at-startup.patch
         ];
       });
