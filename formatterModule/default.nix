@@ -25,7 +25,10 @@ mapAttrs (const (
         programs = {
           mdformat = {
             enable = true;
-            plugins = ps: [ ps.mdformat-gfm ];
+            plugins = ps: [
+              ps.mdformat-gfm
+              ps.mdformat-frontmatter
+            ];
           };
           mdsh.enable = true;
           nixfmt.enable = true;
