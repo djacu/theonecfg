@@ -886,6 +886,17 @@ class FetchTests(ReviewCase):
         self.assertIn("c39.", page)
         self.assertNotIn("c09.", page)
 
+    def test_gitlab_work_item_address_is_an_issue(self):
+        # Newer GitLab shows an issue under /-/work_items/<n>; its API still serves it as an issue.
+        self.serve("projects/g%2Fp/issues/3", {"title": "The title", "description": "The description."})
+        self.serve("projects/g%2Fp/issues/3/notes?sort=asc&per_page=100", [])
+        self.serve("projects/g%2Fp/issues/3/notes/9", {"body": "posted"})
+        address = "https://gitlab.example/g/p/-/work_items/3"
+        self.assertIn("The description.", review_gate.fetch_thread(address))
+        self.assertEqual(review_gate.fetch_posted(f"{address}#note_9"), "posted")
+        post = f"Type: post\nTo: {address}\n\nA plain sentence.\n\nAssisted-by: Claude Code (model)\n"
+        self.assertEqual(review_gate.own_checks(self.text(post)), [])
+
     def test_gitlab_system_notes_are_dropped(self):
         self.serve("projects/g%2Fp/issues/3", {"title": "The title", "description": "The description."})
         notes = [

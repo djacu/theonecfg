@@ -28,7 +28,7 @@ LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 SO_OPENING = re.compile(r"(?:^\s*(?:(?:[-*+]|\d+[.)]) )?(?:\[[ xX]\] )?|(?<=[.!?] ))So[ ,](?!far\b|long as\b)")
 MENTION = re.compile(r"(?<![\w/.])@[A-Za-z0-9][A-Za-z0-9-]*")
 CODE_SPAN = re.compile(r"`[^`]*`")
-EXISTING_THREAD = re.compile(r"/(issues|pull|merge_requests)/\d+")
+EXISTING_THREAD = re.compile(r"/(issues|pull|merge_requests|work_items)/\d+")
 EM_DASH = "—"
 
 
@@ -412,7 +412,7 @@ def repo_root(path) -> pathlib.Path:
 # An address may carry a further path such as /files, a query and an anchor. The last group is the anchor.
 _ADDRESS_END = r"(?:/[^#?]*)?(?:\?[^#]*)?(?:#(.*))?$"
 GITHUB = re.compile(r"https?://(?:www\.)?github\.com/([^/]+)/([^/]+)/(?:issues|pull)/(\d+)" + _ADDRESS_END)
-GITLAB = re.compile(r"https?://([^/]+)/(.+?)/-/(issues|merge_requests)/(\d+)" + _ADDRESS_END)
+GITLAB = re.compile(r"https?://([^/]+)/(.+?)/-/(issues|merge_requests|work_items)/(\d+)" + _ADDRESS_END)
 
 
 def _api(tool: str, *arguments: str):
@@ -435,6 +435,8 @@ def _api(tool: str, *arguments: str):
 
 def _gitlab(match) -> tuple:
     host, project, kind, number, _ = match.groups()
+    # Newer GitLab shows an issue under /-/work_items/<n>; the API serves it as an issue with the same number.
+    kind = "issues" if kind == "work_items" else kind
     return ("--hostname", host), f"projects/{urllib.parse.quote(project, safe='')}/{kind}/{number}"
 
 
