@@ -44,7 +44,7 @@ Later sections do not say again what that section says. In a plan, every task be
 
 A post is written for a reader who was not in the session and has only the post and the pages it links. It gives the setup with versions and hardware, the procedure as numbered steps, the result of each run with times, and what each piece of evidence shows. It ends with the `Assisted-by` line.
 
-Every text is plain prose: no em dashes, no bolded phrase at the start of a paragraph, no fragment that sets up a reveal after a colon, no rhetorical contrast, no closing punchline.
+Every text is plain prose: no em dashes, no bolded phrase at the start of a paragraph, no fragment that sets up a reveal after a colon, no sentence that opens with "So", no rhetorical contrast, no closing punchline. In a document a list item may open with a bolded label. In a post it may not.
 
 ## The evidence file
 

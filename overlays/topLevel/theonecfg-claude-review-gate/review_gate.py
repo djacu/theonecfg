@@ -25,6 +25,7 @@ FIELD_LINE = re.compile(r"\*\*[^*]+:\*\*")
 TYPE_LINE = re.compile(r"\*\*Type:\*\* (\w+)\s*$")
 BOLD_OPENING = re.compile(r"\s*(?:[-*+]|\d+[.)])?\s*(?:\[[ xX]\]\s*)?\*\*[^*]+\*\*")
 LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+SO_OPENING = re.compile(r"(?:^\s*(?:(?:[-*+]|\d+[.)]) )?(?:\[[ xX]\] )?|(?<=[.!?] ))So[ ,](?!far\b|long as\b)")
 MENTION = re.compile(r"(?<![\w/.])@[A-Za-z0-9][A-Za-z0-9-]*")
 CODE_SPAN = re.compile(r"`[^`]*`")
 EXISTING_THREAD = re.compile(r"/(issues|pull|merge_requests)/\d+")
@@ -142,8 +143,11 @@ def own_checks(text: Text) -> list[dict]:
         if EM_DASH in line:
             found(written[number], "em dash")
         opens = number == 0 or not lines[number - 1] or LIST_ITEM.match(line)
-        if opens and BOLD_OPENING.match(line):
+        # In a document a list item may open with a bolded label, as plan steps and lists of decisions do.
+        if opens and BOLD_OPENING.match(line) and (is_draft or not LIST_ITEM.match(line)):
             found(written[number], "a paragraph or list item opens with a bolded phrase")
+        if SO_OPENING.search(line):
+            found(written[number], 'a sentence opens with "So"')
         if is_draft:
             for mention in MENTION.findall(line):
                 found(written[number], f"mention {mention} notifies that account")
@@ -320,7 +324,7 @@ class ReviewFailed(Exception):
 
 PROMPTS = pathlib.Path(__file__).resolve().parent / "plugin" / "prompts"
 ADVERSARIES = ("adversary-source", "adversary-content", "adversary-plan")
-LIMITS = {"claims": 30, "adversary-source": 30, "adversary-content": 12, "adversary-plan": 12}
+LIMITS = {"claims": 10, "adversary-source": 30, "adversary-content": 12, "adversary-plan": 12}
 FIRST_READING_LIMIT = 8
 LATER_READING_LIMIT = 6
 TIME_READER = 600

@@ -137,6 +137,24 @@ class OwnCheckTests(TextCase):
         self.assertEqual(len(self.problems(self.POST.format("- **Result:** it works."))), 1)
         self.assertEqual(self.problems(self.POST.format("It **really** works.")), [])
 
+    def test_bolded_list_label_in_a_document_is_not_a_finding(self):
+        label = DOCUMENT.replace("- [ ] a task", "- **Profile.** The unit reads the file.\n- [ ] **Step 1: write the test**")
+        self.assertEqual(self.problems(label), [])
+        paragraph = DOCUMENT.replace("A sentence in the first section.", "**Result.** It works.")
+        self.assertEqual(len(self.problems(paragraph)), 1)
+
+    def test_sentence_opening_with_so_is_found(self):
+        for body in ("So the fix works.", "It works. So we ship it.", "- So, it works.", "1. So it works."):
+            with self.subTest(body=body):
+                findings = review_gate.own_checks(self.text(self.POST.format(body)))
+                self.assertEqual([f["problem"] for f in findings], ['a sentence opens with "So"'])
+                self.assertEqual(findings[0]["passage"], body)
+        for body in ("So far it works.", "It is so easy. Sorry.", "The log says `So what`.", "Do so. Solve it."):
+            with self.subTest(body=body):
+                self.assertEqual(self.problems(self.POST.format(body)), [])
+        document = DOCUMENT.replace("A sentence in the first section.", "So the plan has one task.")
+        self.assertEqual(self.problems(document), ['a sentence opens with "So"'])
+
     def test_field_lines_are_not_checked(self):
         self.assertEqual(review_gate.own_checks(self.text(DOCUMENT)), [])
         # A bolded name with a colon would be a field line, so the opening has none.
@@ -582,7 +600,7 @@ class ReviewerProcessTests(ReviewCase):
         readers = self.calls("reader")
         self.assertTrue(readers[0]["message"].startswith("At most 8 findings.\n"))
         self.assertTrue(readers[1]["message"].startswith("At most 6 findings.\n"))
-        self.assertTrue(self.calls("claims")[0]["message"].startswith("At most 30 findings.\n"))
+        self.assertTrue(self.calls("claims")[0]["message"].startswith("At most 10 findings.\n"))
 
     def test_findings_above_the_limit_are_dropped(self):
         path = self.document()
