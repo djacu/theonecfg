@@ -1,6 +1,6 @@
 # Implementation plan: the draft review gate
 
-**Status:** Plan, waiting for approval
+**Status:** Stage 1 built and in use on ilmenite; stage 2 next
 **Type:** plan
 **Started:** 2026-12-01
 **Owner:** djacu
@@ -456,16 +456,16 @@ no existing file is formatted differently.
 
 Files: change `formatterModule/default.nix`.
 
-- [ ] Write a file `zz-trial/SKILL.md` with such a block and a line of
+- [x] Write a file `zz-trial/SKILL.md` with such a block and a line of
   text, and stage it. Run `nix fmt -- zz-trial/SKILL.md`. The block is
   rewritten as a heading. This is the failing check.
-- [ ] In `formatterModule/default.nix`, make the list of mdformat plugins
+- [x] In `formatterModule/default.nix`, make the list of mdformat plugins
   `[ ps.mdformat-gfm ps.mdformat-frontmatter ]`.
-- [ ] Put the trial file back as it was and run the same command. The
+- [x] Put the trial file back as it was and run the same command. The
   block is unchanged.
-- [ ] Remove `zz-trial/` from the index and from disk. Run
+- [x] Remove `zz-trial/` from the index and from disk. Run
   `nix fmt -- --ci`. It passes.
-- [ ] Commit: `formatter: read the front matter of Markdown files`.
+- [x] Commit: `formatter: read the front matter of Markdown files`.
 
 ### Task 2: reading a text, and the program's own checks
 
@@ -532,10 +532,10 @@ Tests, each named for what it shows:
 
 Steps:
 
-- [ ] Write the tests. Run them. Every test fails because the functions
+- [x] Write the tests. Run them. Every test fails because the functions
   do not exist.
-- [ ] Write the functions.
-- [ ] Run the tests again. All pass.
+- [x] Write the functions.
+- [x] Run the tests again. All pass.
 
 ### Task 3: the record, the steps and the stamp
 
@@ -636,9 +636,9 @@ process.
 
 Steps:
 
-- [ ] Write the tests. Run them. The new ones fail.
-- [ ] Write the functions and the three commands.
-- [ ] Run the tests. All pass.
+- [x] Write the tests. Run them. The new ones fail.
+- [x] Write the functions and the three commands.
+- [x] Run the tests. All pass.
 
 ### Task 4: the reviewers and the `review` command
 
@@ -829,10 +829,10 @@ and prints a report prepared for the prompt it was given.
 
 Steps:
 
-- [ ] Copy `reader-prompt-5.txt` to `plugin/prompts/reader.md`.
-- [ ] Write the tests and the stand-ins. Run them. The new ones fail.
-- [ ] Write the other prompts, adapt `reader.md`, and write the functions.
-- [ ] Run the tests. All pass.
+- [x] Copy `reader-prompt-5.txt` to `plugin/prompts/reader.md`.
+- [x] Write the tests and the stand-ins. Run them. The new ones fail.
+- [x] Write the other prompts, adapt `reader.md`, and write the functions.
+- [x] Run the tests. All pass.
 
 ### Task 5: the skill, the trial hook and the package
 
@@ -911,26 +911,26 @@ Tests:
 
 Steps:
 
-- [ ] Write the tests. Run them. They fail.
-- [ ] Write the skill, the manifest, `hooks.json`, the hook and
+- [x] Write the tests. Run them. They fail.
+- [x] Write the skill, the manifest, `hooks.json`, the hook and
   `package.nix`.
-- [ ] Stage the package directory and run `nix fmt`, which formats the new
+- [x] Stage the package directory and run `nix fmt`, which formats the new
   Markdown files. Run the tests. All pass.
-- [ ] Run `nix build .#theonecfg-claude-review-gate`. It builds, which
+- [x] Run `nix build .#theonecfg-claude-review-gate`. It builds, which
   also runs
   the tests in the build.
-- [ ] Run `grep review-gate result/share/review-gate/plugin/hooks/hooks.json`.
+- [x] Run `grep review-gate result/share/review-gate/plugin/hooks/hooks.json`.
   The command is a path in `/nix/store` and the file holds no `@`.
-- [ ] Run `nix fmt -- --ci`, and
+- [x] Run `nix fmt -- --ci`, and
   `nix run .#theonecfg-verify-hydra-jobset -- hydra-jobs/packages.nix`.
   Both pass.
-- [ ] Start one session with the built plugin and the storage directory
+- [x] Start one session with the built plugin and the storage directory
   set to a temporary one, with `CLAUDECODE` taken out and the prompt on
   standard input: `echo "Answer with the word ok." | env -u CLAUDECODE REVIEW_GATE_STATE=<tmp> claude -p --plugin-dir result/share/review-gate/plugin`.
   The file `<tmp>/hooks-loaded` exists afterwards. If it does not, the
   plugin itself is at fault, and that is found and fixed before the
   switch is asked of the owner.
-- [ ] Commit: `theonecfg-claude-review-gate: init`.
+- [x] Commit: `theonecfg-claude-review-gate: init`.
 
 ### Task 6: the real reviewers, once
 
@@ -944,27 +944,27 @@ temporary directory. The design is written to `zz-trial/design.md` in
 this worktree, so that an adversary can read the repo, and is deleted at
 the end. Every run sets `REVIEW_GATE_STATE` to a temporary directory.
 
-- [ ] Write a post of about 150 words with an evidence file. Plant three
+- [x] Write a post of about 150 words with an evidence file. Plant three
   faults: a statement the evidence marks as inferred but the post states
   as seen, a term that is never explained, and an em dash. Address it to
   `https://github.com/djacu/theonecfg/issues/83`, a closed issue of this
   repo.
-- [ ] Run `result/bin/review-gate review <post>`. It ends with 1, lists
+- [x] Run `result/bin/review-gate review <post>`. It ends with 1, lists
   the em dash, and has started no process.
-- [ ] Remove the dash and run it again. It ends with 1, and the findings
+- [x] Remove the dash and run it again. It ends with 1, and the findings
   of `claims` include the first planted fault.
-- [ ] Resolve the findings as rejected with the reason "planted" and run
+- [x] Resolve the findings as rejected with the reason "planted" and run
   it again. The findings of `reader` include the term. Resolve them the
   same way and run it once more. It ends with 0 and the stamp file
   exists. In the record, each reviewer has a time, a cost and a model.
-- [ ] In the package directory, run
+- [x] In the package directory, run
   `python3 -c 'import review_gate; print(review_gate.fetch_thread("https://github.com/djacu/theonecfg/issues/83")[:300])'`.
   It prints the issue's title.
-- [ ] Write a design of about 60 lines about one file of this repo, with
+- [x] Write a design of about 60 lines about one file of this repo, with
   one false statement about that file. Run `review` on it in the
   background. The findings of `adversary-source` include the false
   statement. Delete `zz-trial/`.
-- [ ] Report to the owner what each run found, how long it took and what
+- [x] Report to the owner what each run found, how long it took and what
   it cost. If a planted fault was missed, stop and ask.
 
 ### Task 7: the option, and ilmenite
@@ -978,10 +978,10 @@ the skill.
 Files: change `homeModules/programs/claude/module.nix` and
 `homeConfigurations/ilmenite/djacu/default.nix`.
 
-- [ ] Run `nix build .#homeConfigurations.ilmenite-djacu.activationPackage`
+- [x] Run `nix build .#homeConfigurations.ilmenite-djacu.activationPackage`
   and note the store path. This is the state before.
 
-- [ ] In the module, add
+- [x] In the module, add
   `options.theonecfg.programs.claude.reviewGate.enable`, made with
   `mkEnableOption "the draft review gate plugin"`. Turn `config` into
   `mkMerge` of the existing block and a second block under
@@ -997,31 +997,31 @@ Files: change `homeModules/programs/claude/module.nix` and
   - Do not show me or describe such a text before `review-gate review` has stamped it. If you must, say plainly that it is unreviewed.
   ```
 
-- [ ] Build the same attribute again. The store path is the same as
+- [x] Build the same attribute again. The store path is the same as
   before, because the option is off.
 
-- [ ] In the ilmenite home file, add
+- [x] In the ilmenite home file, add
   `theonecfg.programs.claude.reviewGate.enable = true;`. Build again.
 
-- [ ] In the result, check three things.
+- [x] In the result, check three things.
   `home-files/.claude/skills/review-gate/hooks/hooks.json`
   can be read and names a `/nix/store` path. `home-files/.claude/CLAUDE.md`
   ends with the two lines and still starts with `# Working principles`.
   `home-path/bin/review-gate` exists.
 
-- [ ] Repeat the last step of task 5 with
+- [x] Repeat the last step of task 5 with
   `--plugin-dir result/home-files/.claude/skills/review-gate`, the
   directory of links that home-manager built. The file `hooks-loaded` is
   written. This is the nearest thing to the switch that can be tried
   without it.
 
-- [ ] Run `nix fmt -- --ci` and `nix flake check`. Both pass.
+- [x] Run `nix fmt -- --ci` and `nix flake check`. Both pass.
 
-- [ ] Commit the two files separately:
+- [x] Commit the two files separately:
   `homeModules.theonecfg.programs.claude: add the review gate behind a flag`
   and `homeConfigurations.ilmenite-djacu: enable the review gate`.
 
-- [ ] Run `nix run .#theonecfg-compare-configurations -- origin/main HEAD`.
+- [x] Run `nix run .#theonecfg-compare-configurations -- origin/main HEAD`.
   It lists the new package and the ilmenite home, and no other home or
   host.
 
@@ -1032,7 +1032,7 @@ answers the question the design left open: whether Claude Code runs the
 hooks of a plugin that home-manager installed. It also uses the skill
 once in a real session.
 
-- [ ] The owner runs `home-manager switch` with this worktree as the flake
+- [x] The owner runs `home-manager switch` with this worktree as the flake
   and starts a new Claude Code session in any directory. The worktree
   is named after earlier work, `one-package-set`, and has the branch
   `djacu/draft-review-gate` checked out:
@@ -1041,15 +1041,15 @@ once in a real session.
   home-manager switch --flake /home/djacu/dev/djacu/theonecfg/.claude/worktrees/djacu+one-package-set#ilmenite-djacu
   ```
 
-- [ ] The owner says whether the line `review-gate: hooks loaded`
+- [x] The owner says whether the line `review-gate: hooks loaded`
   appeared.
 
-- [ ] Claude reads `~/.local/state/claude-review-gate/hooks-loaded`. It
+- [x] Claude reads `~/.local/state/claude-review-gate/hooks-loaded`. It
   holds a time after the switch.
 
 - [ ] If the file was not written, stop. The owner is asked how to go on.
 
-- [ ] In the new session the owner asks Claude to draft a short comment
+- [x] In the new session the owner asks Claude to draft a short comment
   on a closed issue of this repo and not to post it. The owner says
   whether Claude wrote a draft file and an evidence file and ran
   `review-gate review` without being told to, and whether it was asked
@@ -1059,7 +1059,32 @@ once in a real session.
   pushes. Whether the line appeared is recorded here and does not hold
   up the work.
 
-Result of this task, filled in when it is done:
+Result of this task:
+
+- The owner switched from the worktree on 2026-12-01 at 23:04 and started a
+  new session in the main checkout.
+- The trial hook ran. `hooks-loaded` held `2026-12-01T23:04:24` and the
+  identifier of the new session. Claude Code runs the hooks of a plugin
+  that home-manager installs under `~/.claude/skills/`.
+- The owner saw the line `review-gate: hooks loaded`, so a hook at the
+  start of a session can show the owner a line.
+- Real use. The owner asked the new session to draft a comment for issue
+  83 of this repo. Its first action was to load the skill. The first
+  request named a check that had not happened. The session looked for it
+  in the system log, did not find it, and asked the owner what to
+  describe. With a request for something true, it wrote a draft and an
+  evidence file in its scratch directory and ran `review-gate review`
+  without being told to.
+- That review took three rounds. The claims checker ran for 15.3, 13.7
+  and 31.7 seconds, the reading reviewer for 18.6, 24.0 and 25.8 seconds,
+  and the six runs cost 0.75 dollars. Of 14 findings, 6 were fixed, 1 was
+  rejected and 7 were left unresolved by the third round. The text was
+  stamped and nothing was posted.
+- Permission. The session ran in the permission mode `auto`. Its
+  transcript records each `review-gate` command as accepted with
+  `"source": "config", "reasonType": "classifier"`, which is read here as
+  approved by the automatic check of that mode. The owner was not asked.
+  A session in a mode that asks before a new command was not tried.
 
 ## Stage 2: the reviewers on past cases
 
