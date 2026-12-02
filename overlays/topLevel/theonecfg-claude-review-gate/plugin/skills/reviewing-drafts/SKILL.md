@@ -82,3 +82,7 @@ Posting stays as it is: the owner approves the text first. Post from the reviewe
 ## A text without a stamp
 
 A text that `review-gate` has not stamped is called unreviewed whenever it is shown or described to the owner.
+
+## When the owner objects to a stamped text
+
+The gate is on trial. Each time the owner objects to a text that `review-gate` had stamped, append an entry to `~/.local/state/claude-review-gate/objections.md`: the date, the path of the text, the objection in the owner's words, and whether a finding that `review-gate status <path>` prints had raised it, with its number. Then change the text and run `review` again.
