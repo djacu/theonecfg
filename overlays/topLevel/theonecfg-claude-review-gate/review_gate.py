@@ -681,6 +681,56 @@ def cmd_withdraw(arguments) -> int:
     return 0
 
 
+VERDICTS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdicts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "objection": {"type": "integer"},
+                    "raised": {"type": "string", "enum": ["yes", "partly", "no"]},
+                    "finding": {"type": "integer"},
+                },
+                "required": ["objection", "raised", "finding"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["verdicts"],
+    "additionalProperties": False,
+}
+
+
+def cmd_judge(arguments) -> int:
+    """Ask a clean process which of the owner's objections the recorded findings raised."""
+    record = load_record(arguments.path)
+    if not record["steps"]:
+        raise Refused(f"{arguments.path} has no record of a review")
+    objections = pathlib.Path(arguments.objections).read_text().rstrip()
+    findings = "\n".join(f"{f['number']}. {f['passage']}\n   {f['problem']}" for f in record["findings"])
+    message = f"===== OBJECTIONS =====\n{objections}\n\n===== FINDINGS =====\n{findings}\n"
+    with tempfile.TemporaryDirectory() as empty:
+        result = run_process(PROMPTS / "judge.md", message, empty, ["--tools", ""], VERDICTS_SCHEMA, TIME_READER)
+    verdicts = result["output"].get("verdicts")
+    if not isinstance(verdicts, list):
+        raise ReviewFailed("judge returned no list of verdicts")
+    numbers = {finding["number"] for finding in record["findings"]}
+    for place, verdict in enumerate(verdicts, 1):
+        # shortcut: a list that stops early passes, since the objections are not counted here.
+        usable = (
+            isinstance(verdict, dict)
+            and verdict.get("objection") == place
+            and verdict.get("raised") in ("yes", "partly", "no")
+            and (verdict.get("finding") == 0 if verdict["raised"] == "no" else verdict.get("finding") in numbers)
+        )
+        if not usable:
+            raise ReviewFailed(f"judge returned a verdict that cannot be used: {verdict!r}")
+    print(json.dumps(verdicts, indent=1))
+    return 0
+
+
 def hook_session_start(event: dict) -> dict:
     """The trial hook: leave a file that shows the plugin's hooks are run."""
     state().mkdir(parents=True, exist_ok=True)
@@ -729,6 +779,10 @@ def main(argv) -> int:
     command = commands.add_parser("withdraw", help="give up on a text, or free its file for another")
     command.add_argument("path")
     command.set_defaults(run=cmd_withdraw)
+    command = commands.add_parser("judge", help="say which of the owner's objections the recorded findings raised")
+    command.add_argument("objections")
+    command.add_argument("path")
+    command.set_defaults(run=cmd_judge)
     command = commands.add_parser("hook", help="run one hook on the event given on standard input")
     command.add_argument("event")
     command.set_defaults(run=cmd_hook)

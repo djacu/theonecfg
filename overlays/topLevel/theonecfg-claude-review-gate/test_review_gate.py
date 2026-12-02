@@ -1202,6 +1202,66 @@ class RecordFindingsTests(StateCase):
         self.assertEqual(record["findings"][-1]["outcome"], "unresolved")
 
 
+class JudgeTests(ReviewCase):
+    OBJECTIONS = "1. The first objection, in the owner's words.\n\n2. The second objection.\n"
+    VERDICTS = [{"objection": 1, "raised": "yes", "finding": 2}, {"objection": 2, "raised": "no", "finding": 0}]
+
+    def judge(self):
+        """Run `judge` on a record with two findings; return what it ends with and what it printed."""
+        record = self.record()
+        review_gate.add_step(record, "substance", "A", "A", [run("claims", "a claim without support")])
+        review_gate.add_step(record, "reading", "A", "A", [run("reader", "a habit of wording")])
+        review_gate.save_record(record)
+        objections = self.dir / "objections.md"
+        objections.write_text(self.OBJECTIONS)
+        self.answer("judge", {"output": {"verdicts": self.VERDICTS}})
+        return self.main("judge", objections, self.path)
+
+    def test_judge_sends_objections_and_findings(self):
+        self.assertEqual(self.judge()[0], 0)
+        message = self.calls("judge")[0]["message"]
+        self.assertIn("The first objection, in the owner's words.", part(message, "OBJECTIONS"))
+        self.assertIn("The second objection.", part(message, "OBJECTIONS"))
+        findings = part(message, "FINDINGS")
+        self.assertIn("1. passage of a claim without support\n   a claim without support", findings)
+        self.assertIn("2. passage of a habit of wording\n   a habit of wording", findings)
+
+    def test_judge_is_started_without_tools(self):
+        self.judge()
+        call = self.calls("judge")[0]
+        self.assertEqual(call["args"][call["args"].index("--tools") + 1], "")
+        self.assertEqual(call["entries"], [])
+
+    def test_judge_prints_the_verdicts(self):
+        code, output = self.judge()
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output), self.VERDICTS)
+
+    def test_judge_refuses_an_answer_it_cannot_use(self):
+        bad = (
+            [{"objection": 1, "raised": "maybe", "finding": 1}],
+            [{"objection": 1, "raised": "yes", "finding": 99}],
+            [{"objection": 1, "raised": "no", "finding": 2}],
+            [{"objection": 1, "raised": "yes", "finding": 0}],
+            [{"objection": 2, "raised": "yes", "finding": 1}],
+            [{"objection": 1, "raised": "yes", "finding": 1}, {"objection": 1, "raised": "no", "finding": 0}],
+            [{"objection": "one", "raised": "yes", "finding": 1}],
+            ["text"],
+        )
+        for verdicts in bad:
+            with self.subTest(verdicts=verdicts):
+                self.VERDICTS = verdicts
+                code, output = self.judge()
+                self.assertEqual(code, 2)
+                self.assertIn("judge", output)
+
+    def test_judge_without_a_record_fails(self):
+        objections = self.dir / "objections.md"
+        objections.write_text(self.OBJECTIONS)
+        self.assertEqual(self.main("judge", objections, self.path)[0], 2)
+        self.assertEqual(self.calls("judge"), [])
+
+
 PLUGIN = pathlib.Path(review_gate.__file__).resolve().parent / "plugin"
 
 
@@ -1259,7 +1319,7 @@ class PluginFileTests(unittest.TestCase):
         self.assertLessEqual(len(lines), 130)
 
     def test_every_reviewer_has_a_prompt(self):
-        for name in ("claims", "reader", "owner", *review_gate.ADVERSARIES):
+        for name in ("claims", "reader", "owner", "judge", *review_gate.ADVERSARIES):
             self.assertTrue((PLUGIN / "prompts" / f"{name}.md").is_file(), name)
 
 
