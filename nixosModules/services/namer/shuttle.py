@@ -287,17 +287,24 @@ def ensure_series(api, site):
     return added.get("id") if added else None
 
 
-def pack_complete(items, inode_index):
-    """Every video file of the download must have a scratch link before any
+def pack_complete(download_id, items, inode_index, state):
+    """Every video file of the download must be accounted for before any
     of it may be imported — importing marks the download complete and
-    Whisparr removes the torrent WITH DATA (immediately, if paused)."""
+    Whisparr removes the torrent WITH DATA (immediately, if paused).
+
+    Accounted for = a scratch link, or a state entry. A fed file whose
+    link is gone was deleted by a human in the web UI or imported by the
+    shuttle; namer never unlinks a fed file at this config."""
     for item in items:
-        path = Path(item.get("path", ""))
+        raw = item.get("path", "")
+        path = Path(raw)
         if path.suffix.lstrip(".").lower() not in VIDEO_SUPERSET:
             continue
         if not path.exists():
             return False  # inconsistent state; do not risk it
-        if path.stat().st_ino not in inode_index:
+        if path.stat().st_ino in inode_index:
+            continue
+        if state_key(download_id, raw) not in state["entries"]:
             return False
     return True
 
@@ -394,7 +401,7 @@ def harvest(api, env, state):
     for download_id, group in sorted(batches.items()):
         try:
             items_list = manual_import_items(api, download_id)
-            if not pack_complete(items_list, inode_index):
+            if not pack_complete(download_id, items_list, inode_index, state):
                 counters["pack_deferred"] += len(group)
                 print(f"harvest: pack incomplete, deferring: {download_id}", file=sys.stderr)
                 continue

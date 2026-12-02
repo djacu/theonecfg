@@ -501,8 +501,10 @@ Harvest:
      being re-classified or re-tried.
 1. Import, gated on pack completeness: a downloadId's files may be
    imported only when EVERY video file of that download has a scratch
-   link (guarantees nothing is destroyed unlinked when Whisparr
-   removes the torrent on import). Then ONE
+   link or a state entry (guarantees nothing is destroyed unseen when
+   Whisparr removes the torrent on import). A fed file without a link
+   was deleted in the web UI or already imported; namer never unlinks
+   a fed file, so neither case may hold the pack back. Then ONE
    `POST /api/v3/command {name: ManualImport, importMode: "copy", files: [...]}` per downloadId, batching all its dest-matched files;
    per file: path (originalPath), folderName, seriesId, episodeIds,
    downloadId, and quality + languages echoed from the GET
@@ -578,8 +580,9 @@ retries.
   shell-side triage proved the workflow): the delete button is scoped
   by namer to `failed_dir`, sits behind Kanidm auth, and deleting
   remains an explicit human act — it frees pinned bytes when the
-  torrent is gone, or opts the file out of auto-matching while it
-  lives. `dest/` pins still require shell removal.
+  torrent is gone, or opts the file out while it lives: the pack no
+  longer waits for it and the file is erased with the torrent.
+  `dest/` pins still require shell removal.
 - Unlinking a `dest/` link after confirmed import can never lose data
   (library copy exists); unlinking any pin is an explicit human act.
 

@@ -346,6 +346,37 @@ class TestHarvest(unittest.TestCase):
         self.assertEqual(counters["pack_deferred"], 1)
         self.assertTrue(dest.exists())
 
+    def test_harvest_sibling_deleted_in_web_ui_does_not_block(self):
+        video, dest, state = self.make_rescued_file()
+        sibling = self.downloads / "rel" / "ad.mp4"
+        sibling.write_bytes(b"z" * 64)  # fed, then its failed/ link deleted
+        st = sibling.stat()
+        state["entries"][shuttle.state_key("AAA", str(sibling))] = {
+            "inode": st.st_ino, "size": st.st_size, "download_id": "AAA",
+            "original_path": str(sibling),
+            "link_name": shuttle.link_name("AAA", str(sibling)),
+            "fed_at": 0, "status": "fed", "attempts": 0, "last_refresh": 0}
+        mi = [
+            {"path": str(video), "episodes": [], "rejections": [], "downloadId": "AAA",
+             "quality": {"quality": {"id": 3}}},
+            {"path": str(sibling), "episodes": [], "rejections": [], "downloadId": "AAA"},
+        ]
+        api = FakeApi({
+            ("GET", "/api/v3/parse"): {"series": {"id": 5},
+                                       "episodes": [{"id": 7, "hasFile": False}],
+                                       "parsedEpisodeInfo": {}},
+            ("GET", "/api/v3/manualimport"): mi,
+            ("POST", "/api/v3/command"): {"id": 99},
+            ("GET", "/api/v3/command/99"): {"status": "completed"},
+            ("GET", "/api/v3/history"): {"records": [
+                {"eventType": "downloadFolderImported", "episodeId": 7}]},
+        })
+        counters = shuttle.harvest(api, self.env(), state)
+        self.assertNotIn("pack_deferred", counters)
+        self.assertEqual(counters["imported"], 1)
+        cmd = [c for c in api.calls if c[0] == "POST" and c[1] == "/api/v3/command"][0][2]
+        self.assertEqual([f["path"] for f in cmd["files"]], [str(video)])
+
     def test_harvest_import_not_confirmed_retries_in_place(self):
         video, dest, state = self.make_rescued_file()
         mi_item = {"path": str(video), "episodes": [], "rejections": [],

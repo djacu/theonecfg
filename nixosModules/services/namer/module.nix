@@ -104,8 +104,10 @@ let
       port = cfg.port;
       # Delete button in the web UI, scoped by namer to failed_dir. Deleting
       # a failed entry whose torrent is gone frees the pinned bytes; while
-      # the torrent lives it just opts the file out of auto-matching (the
-      # shuttle's state remembers it was fed and never re-feeds).
+      # the torrent lives it opts the file out: the shuttle's state
+      # remembers it was fed, never re-feeds it, and no longer waits for
+      # it before importing the rest of the pack, so the file is erased
+      # when Whisparr removes the torrent.
       allow_delete_files = true;
     };
   } cfg.settings;
