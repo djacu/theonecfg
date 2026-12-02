@@ -1239,7 +1239,7 @@ built.
 
 Result of this stage:
 
-- The judge command is commit fed9b03. A fresh agent reviewed it, and one
+- The judge command is commit ecdb9ea. A fresh agent reviewed it, and one
   fix followed from that review, a check of the judge's answer.
 - 21 cases were collected from the 24 archived transcripts, 14 posts and 7
   documents. In 9 posts the owner's message named no fault. The owner
@@ -1491,6 +1491,44 @@ The repo's process ends a piece of work by moving its documents to
   the stamp still holds after the move.
 - [ ] Move the design and this plan to `docs/plans/completed/`.
 - [ ] Commit: `docs/plans: complete the draft review gate`.
+
+## Points found in review and not fixed
+
+The reviews of stages 1 and 2 found these and judged them minor. They are
+listed here so that they are not lost.
+
+In the program:
+
+- A `Type` line or a `##` line inside a code block above the first heading
+  is taken at face value.
+- A stamped design whose `Type` line is changed to plan never gets the
+  adversary for plans.
+- Two `review` calls started at the same moment can both take the lock. A
+  lock whose process number was reused by another process blocks until
+  the lock file is deleted. `resolve` and `withdraw` take no lock.
+- The check for a bolded opening misses one directly under a heading with
+  no empty line between them. It fires inside nested code fences, in
+  indented code and on `**kwargs`.
+- A stamp is named after the text alone. A change to the evidence file
+  after a stamp is noticed only by the next `review` call.
+- No test runs a commit message or a GitLab thread through `review`.
+
+In the judge command:
+
+- A finding whose problem text has lines that start with a number and a
+  full stop can be read by the judge as a further finding.
+- `judge` runs on a review that has not finished.
+- `judge` starts a process for an empty objections file and for a record
+  without findings.
+- The findings of the program's own checks are sent to the judge together
+  with the reviewers' findings.
+- An answer of the judge that stops before the last objection passes the
+  check of the answer.
+- No test catches a judge command that drops rejected findings or numbers
+  the findings by their position.
+- The judge's prompt says to answer `partly` when in doubt. In stage 2 that
+  verdict mixed real partial matches with findings on the same subject
+  that name a different fault.
 
 ## How this plan was reviewed
 
