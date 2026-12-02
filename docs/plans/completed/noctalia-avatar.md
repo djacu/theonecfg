@@ -1,6 +1,6 @@
 # Plan: declare the user's avatar for the shell and the greeter
 
-**Status:** Design, waiting for approval
+**Status:** Completed 2026-12-01 and checked on ilmenite. The patch is not proposed upstream yet. What was built differently from the design is listed under "As built".
 **Started:** 2026-12-01
 **Owner:** djacu
 **Branch:** `djacu/noctalia-avatar`
@@ -169,3 +169,49 @@ asks for the PIN. A `djacu/theonecfg` issue tracks the carried patch.
 - Whether the system closure contains Noctalia. If it does, the owner also
   runs `nixos-rebuild`; the comparison in step 2 shows it.
 - How the crop looks in the greeter's circle on the real screens.
+
+## As built
+
+- The patch's branch, `backport/avatar-path-at-startup-5.6.0`, stands on
+  the wallpaper selector backport and not on the tag: both patches change
+  `meson.build`, and the overlay applies them in that order.
+- The startup call is a startup phase of its own in
+  `src/app/application.cpp`, after the UI is built, and not next to the
+  set-up of the AccountsService client. A changed `IconFile` makes the
+  client refresh the panels, which exist only after the UI is built.
+- The decision and the file's identity are in a header of their own,
+  `src/shell/profile/avatar_accounts_sync.h`, so the test does not need
+  the shell's services.
+- The home module has no enable option of its own. It applies when the
+  djacu user modules and `theonecfg.programs.noctalia` are both on.
+- The answers to "Not known yet": polkit on ilmenite allows the action
+  `org.freedesktop.accounts.change-own-user-data` without a prompt; the
+  system closure does contain Noctalia, through `programs.noctalia` in the
+  niri module, so both rebuilds were needed; the crop is right in the
+  greeter's circle.
+- The nixpkgs package runs the shell's tests, so the new test also runs in
+  the Nix build.
+- Known behaviour: on the first start with the patch, a configured
+  `avatar_path` replaces whatever picture AccountsService holds.
+
+## Results
+
+Run on 2026-12-01 on ilmenite.
+
+- Verification 1: the new test did not build before the change and passes
+  after it. The shell's suite passes in the clone, 207 tests, and in the
+  Nix build of the patched package, 191 tests. The changed source files
+  pass `clang-format` 23.1.3, the version upstream asks for.
+- Verification 2: `nix fmt -- --ci`, `nix flake check` and the packages
+  jobset verification pass. Comparison with `origin/main`: 40 jobs the
+  same, `packages.theonecfg-avatars` new, and the ilmenite system and the
+  ilmenite home the only changed jobs.
+- Verification 3: after `home-manager switch` and a shell restart,
+  `IconFile` is `/var/lib/AccountsService/icons/djacu`. The file there is
+  the 512x512 picture Noctalia prepared (622 KB as Noctalia encodes it,
+  from the 371 KB source), readable by all. The Control Center and the
+  launcher show the picture.
+- Verification 4: the first start logged "sent configured avatar"; the
+  second start, three seconds later, logged nothing for the avatar.
+- Verification 5: after `nixos-rebuild boot` and a reboot the greeter shows
+  the picture in its circle, and the owner finds the crop right.
