@@ -12,6 +12,8 @@
   theonecfg.programs.noctalia.enable = true;
   theonecfg.programs.luciole.enable = true;
 
+  theonecfg.programs.claude.reviewGate.enable = true;
+
   # Per-monitor settings. Monitors are matched by manufacturer, model and
   # serial, so the external ones follow the monitor across ports; the laptop
   # panel has no serial, which niri calls "Unknown". The names are as
