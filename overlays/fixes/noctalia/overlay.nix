@@ -24,6 +24,11 @@ in
           # also accepts a monitor selector such as its serial, matched like
           # bar overrides. Not proposed upstream yet.
           ./wallpaper-monitor-selector-keys.patch
+          # [shell].avatar_path reached AccountsService, where the greeter
+          # reads the avatar, only when the picture was picked in the UI.
+          # The patch also sends a path set in the config file, at startup
+          # and when the setting changes. Not proposed upstream yet.
+          ./apply-avatar-path-at-startup.patch
         ];
       });
 }

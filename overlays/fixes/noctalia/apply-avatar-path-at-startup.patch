@@ -1,0 +1,321 @@
+From 0e38d7c869783d563f4847914b6de5c67517385e Mon Sep 17 00:00:00 2001
+From: Daniel Baker <dan@djacu.dev>
+Date: Tue, 1 Dec 2026 16:14:00 -0800
+Subject: [PATCH] fix(avatar): send a configured avatar_path to AccountsService
+
+The shell sent the avatar to AccountsService only when a picture was
+picked in the Control Center or the settings window. With
+[shell].avatar_path set in a config file the shell showed the picture,
+but IconFile was left as it was and greeters showed no avatar.
+
+Send it at startup and when the shell section changes on reload. The
+state store records the source file (path, size, modification time) and
+the IconFile that AccountsService answered with, so the picture is
+prepared and sent again only when one of them changed. A picture picked
+in the UI writes the same record.
+
+Assisted-by: Claude Code (claude-fable-5-2)
+---
+ docs/user/configuration/shell.mdx        |  2 +-
+ meson.build                              |  1 +
+ src/app/application.cpp                  | 13 +++++
+ src/shell/profile/avatar_accounts_sync.h | 44 ++++++++++++++++
+ src/shell/profile/avatar_path.cpp        | 58 +++++++++++++++++++++
+ src/shell/profile/avatar_path.h          |  4 ++
+ tests/avatar_accounts_sync_test.cpp      | 65 ++++++++++++++++++++++++
+ 7 files changed, 186 insertions(+), 1 deletion(-)
+ create mode 100644 src/shell/profile/avatar_accounts_sync.h
+ create mode 100644 tests/avatar_accounts_sync_test.cpp
+
+diff --git a/docs/user/configuration/shell.mdx b/docs/user/configuration/shell.mdx
+index 9498e0727..f0be75048 100644
+--- a/docs/user/configuration/shell.mdx
++++ b/docs/user/configuration/shell.mdx
+@@ -233,7 +233,7 @@ pipe_command         = ""                          # annotator/uploader, e.g. "s
+ 
+ Notes:
+ 
+-- `avatar_path` controls the avatar Noctalia shows in shell UI such as the Control Center Home tab. When AccountsService is reachable, Noctalia also updates your user's `IconFile` there so other consumers such as Noctalia Greeter can reuse the same avatar. If **accountsservice** is missing or disabled, the shell still uses `avatar_path`, but login greeters that depend on AccountsService will not see that image.
++- `avatar_path` controls the avatar Noctalia shows in shell UI such as the Control Center Home tab. When AccountsService is reachable, Noctalia also updates your user's `IconFile` there so other consumers such as Noctalia Greeter can reuse the same avatar: when you pick a picture in the UI, and for a path set in a config file at startup and whenever it changes. If **accountsservice** is missing or disabled, the shell still uses `avatar_path`, but login greeters that depend on AccountsService will not see that image.
+ 
+ - `circular_avatar` keeps the launcher and Control Center Home avatars circular by default. Disable it under **Settings → Shell → General → Circular Avatar**, or set `[shell].circular_avatar = false`, to follow the shell's corner roundness. Zero corner roundness gives square corners. Existing `control_center.circular_avatar` settings migrate to this key; update hand-maintained config files to use the new path.
+ 
+diff --git a/meson.build b/meson.build
+index 5a76c8d83..be0849281 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1229,6 +1229,7 @@ if build_tests
+     'audio_glyphs',
+     'audio_media_class',
+     'audio_route_selection',
++    'avatar_accounts_sync',
+     'battery_health',
+     'battery_hook_state',
+     'battery_warning_threshold',
+diff --git a/src/app/application.cpp b/src/app/application.cpp
+index b718157d4..1383da5f3 100644
+--- a/src/app/application.cpp
++++ b/src/app/application.cpp
+@@ -47,6 +47,7 @@
+ #include "shell/launcher/launcher_panel.h"
+ #include "shell/panel/plugin_panel.h"
+ #include "shell/polkit/polkit_panel.h"
++#include "shell/profile/avatar_path.h"
+ #include "shell/session/session_ipc.h"
+ #include "shell/session/session_panel.h"
+ #include "shell/setup_wizard/setup_wizard_panel.h"
+@@ -225,6 +226,18 @@ void Application::run(const std::function<void()>& startupReadyCallback) {
+     m_hookManager.reload(m_configService.config().hooks);
+     m_hookManager.fire(HookKind::Started);
+   });
++  runStartupPhase("avatar sync", [this] {
++    // An avatar_path that comes from a config file reaches AccountsService, and so greeters, only here.
++    shell::syncConfiguredAvatarToAccounts(m_accountsService.get(), &m_configService);
++    m_configService.addReloadCallback(
++        [this] {
++          if (m_configService.lastChange().shell) {
++            shell::syncConfiguredAvatarToAccounts(m_accountsService.get(), &m_configService);
++          }
++        },
++        "avatar-sync"
++    );
++  });
+   runStartupPhase("telemetry enqueue", [this] {
+     m_telemetryService.maybeSend(m_configService, m_httpClient, m_wayland);
+   });
+diff --git a/src/shell/profile/avatar_accounts_sync.h b/src/shell/profile/avatar_accounts_sync.h
+new file mode 100644
+index 000000000..230648933
+--- /dev/null
++++ b/src/shell/profile/avatar_accounts_sync.h
+@@ -0,0 +1,44 @@
++#pragma once
++
++#include <filesystem>
++#include <format>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <system_error>
++
++namespace shell {
++
++  // What was last sent to AccountsService: the source picture, and the IconFile AccountsService answered with.
++  struct AvatarAccountsRecord {
++    std::string source;
++    std::string iconFile;
++  };
++
++  // Identifies a picture file by path, size and modification time, so a replaced file counts as another picture.
++  // Empty when the path is not a regular file.
++  [[nodiscard]] inline std::optional<std::string> avatarSourceIdentity(const std::filesystem::path& path) {
++    std::error_code ec;
++    if (!std::filesystem::is_regular_file(path, ec) || ec) {
++      return std::nullopt;
++    }
++    const auto size = std::filesystem::file_size(path, ec);
++    if (ec) {
++      return std::nullopt;
++    }
++    const auto modified = std::filesystem::last_write_time(path, ec);
++    if (ec) {
++      return std::nullopt;
++    }
++    return std::format("{}|{}|{}", size, modified.time_since_epoch().count(), path.string());
++  }
++
++  // True when the configured picture still has to be sent to AccountsService: it was never sent, another picture
++  // is configured now, or AccountsService no longer holds what it answered with.
++  [[nodiscard]] inline bool avatarNeedsAccountsSync(
++      const std::optional<AvatarAccountsRecord>& last, std::string_view source, std::string_view currentIconFile
++  ) {
++    return !last.has_value() || last->source != source || last->iconFile != currentIconFile;
++  }
++
++} // namespace shell
+diff --git a/src/shell/profile/avatar_path.cpp b/src/shell/profile/avatar_path.cpp
+index 471c2f3b3..ac366a70a 100644
+--- a/src/shell/profile/avatar_path.cpp
++++ b/src/shell/profile/avatar_path.cpp
+@@ -6,6 +6,7 @@
+ #include "dbus/accounts/accounts_service.h"
+ #include "render/codecs/image_encoder.h"
+ #include "render/core/image_decoder.h"
++#include "shell/profile/avatar_accounts_sync.h"
+ #include "util/file_utils.h"
+ 
+ #include <algorithm>
+@@ -15,6 +16,7 @@
+ #include <string>
+ #include <string_view>
+ #include <system_error>
++#include <utility>
+ 
+ namespace {
+ 
+@@ -23,6 +25,26 @@ namespace {
+   // Sources this much larger than the accounts avatar decode noticeably slowly.
+   constexpr int kAvatarSourceWarnSize = 4 * kAccountsAvatarMaxSize;
+ 
++  constexpr std::string_view kStateOwner = "avatar";
++  constexpr std::string_view kSentSourceKey = "accounts_source";
++  constexpr std::string_view kSentIconFileKey = "accounts_icon_file";
++
++  std::optional<shell::AvatarAccountsRecord> lastAccountsRecord(const ConfigService& config) {
++    auto source = config.stateString(kStateOwner, kSentSourceKey);
++    auto iconFile = config.stateString(kStateOwner, kSentIconFileKey);
++    if (!source.has_value() || !iconFile.has_value()) {
++      return std::nullopt;
++    }
++    return shell::AvatarAccountsRecord{.source = std::move(*source), .iconFile = std::move(*iconFile)};
++  }
++
++  void rememberAccountsRecord(ConfigService& config, std::string_view source, std::string_view iconFile) {
++    if (!config.setStateString(kStateOwner, kSentSourceKey, source)
++        || !config.setStateString(kStateOwner, kSentIconFileKey, iconFile)) {
++      kLog.warn("failed to record the avatar sent to AccountsService");
++    }
++  }
++
+   std::filesystem::path avatarCacheDirectory() {
+     const char* cacheHome = std::getenv("XDG_CACHE_HOME");
+     const char* home = std::getenv("HOME");
+@@ -180,6 +202,9 @@ namespace shell {
+       accountsPath = prepared->string();
+       if (!accounts->setIconFile(accountsPath)) {
+         kLog.warn("AccountsService SetIconFile failed for '{}', falling back to config override", accountsPath);
++      } else if (const auto identity = avatarSourceIdentity(sourcePath)) {
++        // The override below reloads the config; the record keeps that reload from sending the picture again.
++        rememberAccountsRecord(*config, *identity, accounts->iconFile());
+       }
+     }
+ 
+@@ -191,6 +216,39 @@ namespace shell {
+     return {};
+   }
+ 
++  void syncConfiguredAvatarToAccounts(AccountsService* accounts, ConfigService* config) {
++    if (accounts == nullptr || config == nullptr) {
++      return;
++    }
++    const std::string& configured = config->config().shell.avatarPath;
++    if (configured.empty()) {
++      return;
++    }
++
++    const std::filesystem::path sourcePath = FileUtils::expandUserPath(configured);
++    const auto identity = avatarSourceIdentity(sourcePath);
++    if (!identity.has_value()) {
++      kLog.warn("avatar path is not a regular file: {}", configured);
++      return;
++    }
++    if (!avatarNeedsAccountsSync(lastAccountsRecord(*config), *identity, accounts->iconFile())) {
++      return;
++    }
++
++    AvatarPrepareError prepareError = AvatarPrepareError::LoadFailed;
++    std::string prepareDetail;
++    const auto prepared = prepareAvatarForAccounts(sourcePath, prepareError, &prepareDetail);
++    if (!prepared.has_value()) {
++      kLog.warn("failed to prepare avatar from '{}': {}", configured, prepareDetail);
++      return;
++    }
++    if (!accounts->setIconFile(prepared->string())) {
++      return;
++    }
++    rememberAccountsRecord(*config, *identity, accounts->iconFile());
++    kLog.info("sent configured avatar '{}' to AccountsService", configured);
++  }
++
+   const char* avatarApplyErrorTranslationKey(AvatarApplyError error) noexcept {
+     switch (error) {
+     case AvatarApplyError::None:
+diff --git a/src/shell/profile/avatar_path.h b/src/shell/profile/avatar_path.h
+index 0972b11e1..ef3ef94dc 100644
+--- a/src/shell/profile/avatar_path.h
++++ b/src/shell/profile/avatar_path.h
+@@ -34,6 +34,10 @@ namespace shell {
+   // Large images are center-cropped and downscaled before AccountsService accepts them.
+   AvatarApplyResult applyAvatarPath(AccountsService* accounts, ConfigService* config, std::string_view path);
+ 
++  // Sends the configured shell.avatar_path to AccountsService unless that picture was already sent.
++  // applyAvatarPath covers a picture picked in the UI; this covers a path set in a config file.
++  void syncConfiguredAvatarToAccounts(AccountsService* accounts, ConfigService* config);
++
+   const char* avatarApplyErrorTranslationKey(AvatarApplyError error) noexcept;
+ 
+ } // namespace shell
+diff --git a/tests/avatar_accounts_sync_test.cpp b/tests/avatar_accounts_sync_test.cpp
+new file mode 100644
+index 000000000..2192d0a85
+--- /dev/null
++++ b/tests/avatar_accounts_sync_test.cpp
+@@ -0,0 +1,65 @@
++#include "shell/profile/avatar_accounts_sync.h"
++#include "tests/test_check.h"
++
++#include <filesystem>
++#include <fstream>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <unistd.h>
++
++namespace {
++
++  void writeFile(const std::filesystem::path& path, std::string_view content) {
++    std::ofstream out(path, std::ios::binary | std::ios::trunc);
++    out << content;
++  }
++
++} // namespace
++
++int main() {
++  using shell::AvatarAccountsRecord;
++  using shell::avatarNeedsAccountsSync;
++  using shell::avatarSourceIdentity;
++
++  const std::string source = "371000|1|/pictures/me.png";
++  const std::string iconFile = "/var/lib/AccountsService/icons/me";
++
++  // Nothing was sent yet.
++  TEST_CHECK(avatarNeedsAccountsSync(std::nullopt, source, "/home/me/.face"));
++
++  // The same picture was sent and AccountsService still holds it.
++  const std::optional<AvatarAccountsRecord> sent = AvatarAccountsRecord{.source = source, .iconFile = iconFile};
++  TEST_CHECK(!avatarNeedsAccountsSync(sent, source, iconFile));
++
++  // Another picture is configured now.
++  TEST_CHECK(avatarNeedsAccountsSync(sent, "9000|2|/pictures/other.png", iconFile));
++
++  // AccountsService lost the picture, or something else replaced the entry.
++  TEST_CHECK(avatarNeedsAccountsSync(sent, source, "/home/me/.face"));
++  TEST_CHECK(avatarNeedsAccountsSync(sent, source, ""));
++
++  const std::filesystem::path dir =
++      std::filesystem::temp_directory_path() / ("noctalia-avatar-sync-test-" + std::to_string(::getpid()));
++  std::filesystem::create_directories(dir);
++  const std::filesystem::path picture = dir / "me.png";
++
++  TEST_CHECK(!avatarSourceIdentity(picture).has_value());
++
++  writeFile(picture, "one");
++  const std::optional<std::string> first = avatarSourceIdentity(picture);
++  TEST_CHECK(first.has_value());
++  TEST_CHECK(avatarSourceIdentity(picture) == first);
++
++  // The same path with other content is another picture.
++  writeFile(picture, "another");
++  const std::optional<std::string> second = avatarSourceIdentity(picture);
++  TEST_CHECK(second.has_value());
++  TEST_CHECK(second != first);
++
++  // A directory is not a picture.
++  TEST_CHECK(!avatarSourceIdentity(dir).has_value());
++
++  std::filesystem::remove_all(dir);
++  return 0;
++}
+-- 
+2.56.0
+
