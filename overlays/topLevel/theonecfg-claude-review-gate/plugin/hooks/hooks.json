@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "@review-gate@ hook session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

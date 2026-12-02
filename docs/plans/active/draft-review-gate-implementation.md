@@ -78,7 +78,7 @@ each of the three.
    would allow the command in every repo, and it is the first setting this
    repo would declare there.
 
-The plan also settles six things the design left open or said
+The plan also settles seven things the design left open or said
 differently. The owner may overrule any of them.
 
 - A change to a stamped text starts a new count of three readings, no
@@ -95,6 +95,11 @@ differently. The owner may overrule any of them.
   of the checksum and the checks. The design leaves out everything above
   the first `##` heading, which would let a sentence there change under
   a stamp.
+- A change to the evidence file is checked before the stamp, like a change
+  to the text. Without this, a finding of the claims checker could be
+  answered by adding a line to the evidence file that no reviewer then
+  reads. The owner decided this on 2026-12-01, during the build, after the
+  review of stage 1 found the gap.
 - More adversaries are asked for by name, one `--more <name>` for each
   extra run, on any step that runs adversaries.
 - A draft gets a new header line, `Rules:`, that names a file with the
@@ -269,8 +274,9 @@ of its absolute path.
 - `hooks-loaded`: written by the trial hook.
 - `hook-errors.log`: what a hook that failed was given and why it failed.
 
-A step in a record has a type, the checksum of the text it read, that text
-itself, which later steps need in order to compute the difference they
+A step in a record has a type, the checksum of the text it read and of the
+evidence file, that text itself, which later steps need in order to
+compute the difference they
 give the reviewers, and one entry
 for each reviewer that ran, with its time, cost and model. A finding has
 a number, the step and reviewer it came from, the passage, the problem,
@@ -285,15 +291,16 @@ commit message, the adversaries for a document. A reading step runs the
 reading reviewer. A reading counts when the reading reviewer actually
 ran. The design allows three readings.
 
-`next_step(record, checksum)` looks at the record and at the text as it
-is now. It changes nothing. Its rules, in order:
+`next_step(record, checksum, evidence)` looks at the record, at the text
+as it is now, and at the checksum of its evidence file. It changes
+nothing. Its rules, in order:
 
 1. If a finding has no outcome, the answer is `open`. The program lists
    the open findings and runs nothing.
 1. If the last step was a substance step, the answer is `reading`.
-1. If there are steps, and the text is the same as the text both the
-   last substance step and the last reading step read, the answer is
-   `stamp`.
+1. If there are steps, the text is the same as the text both the last
+   substance step and the last reading step read, and the evidence file is
+   the same as the last substance step read, the answer is `stamp`.
 1. Otherwise the answer is `substance`.
 
 `review-gate review <path>` runs the program's own checks, then repeats
@@ -304,7 +311,8 @@ leads straight into the next.
 Three more rules govern what a step does.
 
 - A step runs no reviewer when the text is the same as the text its type
-  last read. The step is still recorded.
+  last read. For a substance step the evidence file must be unchanged as
+  well. The step is still recorded.
 - The findings of the third reading, and of the substance step before it,
   are recorded as `unresolved` at once. Since no finding is then open and
   both steps have read the same text, the same call writes the stamp. The
