@@ -745,7 +745,9 @@ Go through, one at a time, with the owner in the session:
   2026-11-26): 15 official and about 370 community ones, listed at
   noctalia.dev/plugins.
 
-- Noctalia's storage-key warning at start-up (see the design doc).
+- Noctalia's storage-key warning at start-up (see the design doc). Done
+  2026-12-02: it stopped on 2026-11-26 when a new key was created, and
+  nothing in this repo needed a change.
 
 - [ ] **Step 3: Carry the result into Nix and drop the live copies**
 

@@ -661,12 +661,23 @@ Start-up logging quiet about 1.5 s after the session opened, against 9 to
 | 14  | 2026-11-25 | pass for keep-awake: docked on AC with the lid closed, keep-awake on, 12 min with no input; the screen stayed on and the session stayed unlocked. A first attempt did not count: keep-awake had switched off one second after it was switched on (key repeat or a second press), and the screen blanked at 5 min; the binding is now `repeat=false`. Not covered: mirroring with `wl-mirror`. Extending was seen earlier the same day with the lid open, when niri placed DP-1 to the right of eDP-1 | 11:57:46 `idle inhibitor enabled via logind`; 12:09:35 `idle behavior 'screen-off' suppressed (screensaver inhibit locks=1)`; 12:14:35 `'lock' suppressed` and `'battery-sleep' suppressed`; no `noctalia-battery-sleep` unit started. First attempt: enabled 11:50:17, disabled 11:50:18, `'screen-off' triggered` 11:55:21                                                                          |
 | 15  | 2026-11-25 | pass: docked on AC with the lid closed, unplugging the dock locked the session and put the laptop to sleep within a second; it woke on opening the lid and a finger unlocked                                                                                                                                                                                                                                                                                                                         | 16:14:39 `thunderbolt 0-3: device disconnected`; 16:14:40 lock requested, session locked, `PM: suspend entry (s2idle)`; 16:28:05 `Lid opened.`, returned from 'suspend-then-hibernate'; 16:28:08 unlock. Also logged at the unplug: `[lockscreen] lockscreen desktop capture setup failed`, with the lock itself working                                                                              |
 
-Open observation: at every start Noctalia logs `[storage-key] encrypted cache/history exists, but its storage master key is missing`, about 60 ms
-before `secret service default collection unlocked; reopening consumers`.
-The source logs it when the keyring lookup returns not-found
-(`src/security/storage_key_provider.cpp`). No second warning follows the
-reopening, so it looks like Noctalia asking before the keyring is ready and
-retrying, but no success line confirms that. Left for tuning.
+Closed observation, looked into on 2026-12-02: from 2026-11-23 to
+2026-11-26 Noctalia logged `[storage-key] encrypted cache/history exists, but its storage master key is missing`
+at five starts, and it has not logged it since. Noctalia keeps the key for
+its encrypted clipboard and notification history in the keyring. Its first
+start, on 2026-11-23 at 19:52:50, ran while KDE's `ksecretd` still served
+the keyring, and that start logged no warning. From the next start at
+19:57:43 the lookup returned not-found, which is where the source logs the
+warning (`src/security/storage_key_provider.cpp`, `lookupKey`). The source
+retries by itself only when the keyring is unavailable or locked, not when
+the key is missing, so the saved history could not be read for those three
+days. A new key was created in gnome-keyring on 2026-11-26 at 18:44:06
+(`secret-tool` shows `created = 2026-11-27 02:44:06`, taken as UTC), and
+from the next start at 18:45:54 every start logs `loaded encrypted clipboard history`. The only path in the source that creates a key while one is
+missing is the "reset encrypted storage" action of the settings window
+(`src/app/application_ui.cpp`). It writes no log line, so who used it is not
+recorded. Not checked: whether the first key is still in KWallet. Nothing
+in this repo needed a change.
 
 Found in use on 2026-11-23, not by a planned test: Signal refused to start
 with "the OS encryption keyring backend has changed from kwallet6 to
