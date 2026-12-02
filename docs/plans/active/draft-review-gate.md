@@ -312,8 +312,9 @@ none, counts as a failed review and gives no stamp.
 
 The program itself checks what needs no judgement.
 
-- In every text: em dashes, and a paragraph or list item that opens with
-  a bolded phrase. The header block of a document, which is everything
+- In every text: em dashes, a sentence that opens with "So", and a
+  paragraph that opens with a bolded phrase. In a post or a commit
+  message a list item that opens with a bolded phrase is found as well. The header block of a document, which is everything
   above its first `##` heading, is not checked, so its bold field names
   stay.
 - In a post or a commit message: a mention with `@`, a missing

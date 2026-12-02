@@ -1,6 +1,6 @@
 # Implementation plan: the draft review gate
 
-**Status:** Stage 1 built and in use on ilmenite; stage 2 next
+**Status:** Stage 2 done; stage 3 waits for a trial of two or three weeks of use
 **Type:** plan
 **Started:** 2026-12-01
 **Owner:** djacu
@@ -105,9 +105,11 @@ differently. The owner may overrule any of them.
 - A draft gets a new header line, `Rules:`, that names a file with the
   target project's template or rules. The design says the program hands
   these to the reading reviewer and does not say where it gets them.
-- The most findings a reviewer may make. The claims checker and the
-  adversary that checks against the source may make 30, since they are
-  asked to check every statement. The other adversaries may make 12. The
+- The most findings a reviewer may make. The adversary that checks
+  against the source may make 30, since it is asked to check every
+  statement. The claims checker may make 10. It was allowed 30 until
+  the runs on past cases, where it made about 19 findings on a post.
+  The other adversaries may make 12. The
   reading reviewer may make 8 in a first reading and 6 in a later one. In
   the review of the design, readers allowed 12 and 8 made fewer, and the
   one allowed 6 made 6. Each limit is one number in the program.
@@ -235,8 +237,11 @@ The evidence file of `<name>.md` is `<name>.evidence.md`.
 
 They need no judgement and no process.
 
-- In every text: a line with an em dash, and a paragraph or list item
-  that opens with a bolded phrase. Code spans, code blocks and the field
+- In every text: a line with an em dash, a sentence that opens with
+  "So", and a paragraph that opens with a bolded phrase. In a post or a
+  commit message a list item that opens with a bolded phrase is found
+  as well. In a document it is not, because plan steps and lists of
+  decisions carry such labels. Code spans, code blocks and the field
   lines of a document are not checked.
 - In a post or a commit message: a mention such as `@name` outside code;
   a last line that does not start with `Assisted-by:`; a
@@ -734,7 +739,7 @@ and prints a report prepared for the prompt it was given.
   the directory above the document that holds a `.git` entry.
 - `test_message_starts_with_the_limit`: the message to `reader` starts
   with `At most 8 findings.` in a first reading and `At most 6 findings.`
-  in a later one, and the message to `claims` with `At most 30 findings.`.
+  in a later one, and the message to `claims` with `At most 10 findings.`.
 - `test_findings_above_the_limit_are_dropped`: a report with 20 findings
   to a reviewer limited to 12 records the first 12.
 - `test_bad_answers_fail_the_step`: a stand-in that exits with 1, one
@@ -1129,10 +1134,10 @@ Tests:
 
 Steps:
 
-- [ ] Write the tests. Run them. They fail.
-- [ ] Write the prompt and the command. Stage the new file.
-- [ ] Run the tests, then `nix build .#theonecfg-claude-review-gate`.
-- [ ] Commit: `theonecfg-claude-review-gate: add the judge command`.
+- [x] Write the tests. Run them. They fail.
+- [x] Write the prompt and the command. Stage the new file.
+- [x] Run the tests, then `nix build .#theonecfg-claude-review-gate`.
+- [x] Commit: `theonecfg-claude-review-gate: add the judge command`.
 
 ### Task 10: collecting the cases
 
@@ -1160,28 +1165,28 @@ the result, so the table marks such a case. `source.md`
 names the transcript file and the lines the texts and the objections
 were taken from.
 
-- [ ] Start agents inside the session, each with a share of the
+- [x] Start agents inside the session, each with a share of the
   transcript files. Each looks for a place where Claude showed a draft
   of a post or a document and the owner's next messages objected to it.
   For each it writes the first draft, the final text, `objections.md`
   and `source.md`. Each agent is told to quote and never to reword.
-- [ ] Give each text the header it needs to be reviewed. A post gets
+- [x] Give each text the header it needs to be reviewed. A post gets
   `Type: post` and the line `To: (past case, not fetched)`, so that
   today's thread is not fetched. A document gets a `**Type:**` line
   under its title. Nothing else in a text is changed.
-- [ ] Check every case against its transcript with a short script that
+- [x] Check every case against its transcript with a short script that
   reads the transcript's lines as JSON, since a transcript stores a line
   break or a quotation mark inside a message in escaped form. Each
   objection must be found word for word in the owner's messages on the
   lines that `source.md` names. A case that fails is dropped.
-- [ ] For each post, cut the transcript at the line of the first draft
+- [x] For each post, cut the transcript at the line of the first draft
   and give only that part to an agent, which writes the draft's evidence
   file from it. The agent cannot see what was learned later, because it
   is not in the file it gets. The evidence file of the final text is
   written the same way from the transcript cut at the final text. A
   document gets evidence files only if it makes statements about a
   running system.
-- [ ] Count the cases. If there are fewer than eight posts or fewer than
+- [x] Count the cases. If there are fewer than eight posts or fewer than
   four documents, tell the owner the numbers and wait for the decision.
 
 ### Task 11: the runs, and the table for the owner
@@ -1193,13 +1198,13 @@ owner had approved. The second number is the cost of the gate in the
 owner's time. The owner reads the table and decides whether stage 3 is
 built.
 
-- [ ] Each text is reviewed with `REVIEW_GATE_STATE` set to a directory
+- [x] Each text is reviewed with `REVIEW_GATE_STATE` set to a directory
   of its own, `cases/state/<id>-draft` or `cases/state/<id>-final`, so
   that the records of the cases stay apart from each other and from real
   ones. `owner.md` is copied into each.
-- [ ] A post is reviewed where it lies, in its `draft/` or `final/`
+- [x] A post is reviewed where it lies, in its `draft/` or `final/`
   directory.
-- [ ] For a document, find the commit that first added it, with `git log --follow --diff-filter=A` on its path in its repo. `--follow` is
+- [x] For a document, find the commit that first added it, with `git log --follow --diff-filter=A` on its path in its repo. `--follow` is
   needed because a finished plan is moved, and without it the move
   counts as the first commit. Make a temporary checkout of that commit
   with `git worktree add --detach <directory> <commit>`, which has the
@@ -1210,21 +1215,21 @@ built.
   as it was when the document was committed. A document from a repo that
   is not on this machine is reviewed in its case directory, and the
   table says so.
-- [ ] For each text run `review`. When it stops at open findings,
+- [x] For each text run `review`. When it stops at open findings,
   resolve them with `resolve <path> all rejected "case run"`, without
   changing the text, and run it again, until it ends with 0. Both steps
   have then read the text as it was.
-- [ ] For each first draft run `review-gate judge` with the case's
+- [x] For each first draft run `review-gate judge` with the case's
   `objections.md` and the path the draft was reviewed at, under the same
   storage directory, and keep the output.
-- [ ] Write the report `cases/RESULTS.md` with `**Type:** report`. Its
+- [x] Write the report `cases/RESULTS.md` with `**Type:** report`. Its
   first table has one row for each objection: the case, the objection
   shortened to a line, the verdict, the reviewer that raised it and the
   place of its finding in that reviewer's list. Its second table has one
   row for each text: the number of findings by reviewer, whether a
   reviewer reached its limit, and the time, cost and model of the runs.
   Below it, every finding made on a final text is listed in full.
-- [ ] Review the report with `review-gate review`, as the first document
+- [x] Review the report with `review-gate review`, as the first document
   to go through the gate for real.
 - [ ] Show the owner the report and the two lists. The bar from the
   design is that every objection has the verdict `yes`. The owner decides
@@ -1232,7 +1237,40 @@ built.
   the work ends here. No prompt is changed before the owner has seen the
   first table.
 
-Result of this task, filled in when it is done:
+Result of this stage:
+
+- The judge command is commit fed9b03. A fresh agent reviewed it, and one
+  fix followed from that review, a check of the judge's answer.
+- 21 cases were collected from the 24 archived transcripts, 14 posts and 7
+  documents. In 9 posts the owner's message named no fault. The owner
+  decided on 2026-12-01 that the faults Claude then listed stand in for
+  those.
+- The rule of task 11 for the checkout of a document did not work for six
+  of the seven documents, which were first committed when the work was
+  done or never. The owner decided on 2026-12-02 that a document is
+  reviewed in a checkout of `main` as it was when the draft was written.
+- 39 texts were reviewed for 82.74 dollars. Of the owner's 24 objections a
+  reviewer raised 4, raised 7 in part and did not raise 13. A first draft
+  of a post got 24.6 findings on average and its final text 24.2.
+- The owner saw the tables and chose to measure before deciding about
+  stage 3. Three measurements followed: a second run of the posts, a
+  sorting of the claims findings on three final posts, and evidence files
+  for two design drafts.
+- The report, its first version, the list of findings on final texts and
+  all records are in `~/.local/state/claude-review-gate/cases/`, outside
+  the repo because the cases quote conversations. `review-gate` stamped
+  the report twice and left 22 findings unresolved in all.
+- No prompt was changed.
+- On 2026-12-02 the owner decided how to go on. Stage 3 is not built
+  for now. Three changes follow from the runs: the claims checker may
+  make 10 findings and no longer 30, a list item in a document may open
+  with a bolded label, and a sentence that opens with "So" is found by
+  the program's own checks. A check for a colon that sets up a reveal
+  was tried on the case texts and dropped, because it fired as often on
+  final texts as on first drafts. The gate is then used for two or
+  three weeks. Each objection of the owner to a stamped text is written
+  to `~/.local/state/claude-review-gate/objections.md`, as the skill now
+  says. After that the owner decides about stage 3.
 
 ## Stage 3: the hooks
 
