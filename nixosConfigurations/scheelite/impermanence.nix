@@ -51,9 +51,18 @@
       "/var/lib/prometheus2"
       "/var/lib/nixos-containers"
       "/var/lib/sops-nix"
-      "/var/lib/seerr"
+      # The Seerr unit is seerr.service, and its state directory is still
+      # named jellyseerr.
+      "/var/lib/private/jellyseerr" # DynamicUser
       "/var/lib/recyclarr"
       "/var/lib/pinchflat"
+      "/var/lib/private/scrutiny" # DynamicUser
+      # nixpkgs' Scrutiny module turns InfluxDB on for Scrutiny's use.
+      "/var/lib/influxdb2"
+      "/var/lib/private/alloy" # DynamicUser
+      "/var/lib/private/homepage-dashboard" # DynamicUser
+      # nixpkgs' Paperless module adds this Redis instance.
+      "/var/lib/redis-paperless"
     ];
     files = [
       "/etc/machine-id"
