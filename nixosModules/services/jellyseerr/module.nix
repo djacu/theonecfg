@@ -107,12 +107,12 @@ in
         port = cfg.port;
       };
 
-      # State lives at /var/lib/seerr (created by services.seerr); on hosts
-      # that roll back root state (impermanence), the host's impermanence
-      # config must list /var/lib/seerr among the persisted directories.
-      # Upstream services.seerr uses DynamicUser=true, so /var/lib/seerr is
-      # actually a symlink into /var/lib/private/seerr — see the host's
-      # impermanence pattern for DynamicUser services.
+      # Upstream services.seerr uses DynamicUser=true and still names its
+      # state directory jellyseerr, so the state is in
+      # /var/lib/private/jellyseerr and /var/lib/jellyseerr is a symlink to
+      # it. On hosts that roll back root state (impermanence), the host's
+      # impermanence config must list /var/lib/private/jellyseerr among the
+      # persisted directories.
     }
 
     # Bootstrap one-shot. Logs into Seerr via Jellyfin (creating the Seerr
