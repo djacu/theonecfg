@@ -29,6 +29,20 @@ let
     grep -vx -e 'spawn-at-startup "waybar"' -e '    Ctrl+Alt+Delete { quit; }' "$src" > $out
   '';
 
+  # niri has no mirroring of its own. Show the laptop panel full-screen on
+  # the first external screen, or close that copy when one is open.
+  toggleMirror = pkgs.writeShellScript "niri-toggle-mirror" ''
+    ${pkgs.procps}/bin/pkill -x wl-mirror && exit 0
+    outputs=$(${pkgs.niri}/bin/niri msg --json outputs)
+    panel=$(${pkgs.jq}/bin/jq -r '.["eDP-1"].logical != null' <<<"$outputs")
+    target=$(${pkgs.jq}/bin/jq -r '[to_entries[] | select(.key != "eDP-1" and .value.logical != null) | .key][0] // empty' <<<"$outputs")
+    if [ "$panel" != true ] || [ -z "$target" ]; then
+      ${pkgs.libnotify}/bin/notify-send "Mirroring" "Needs the laptop screen on and an external screen connected."
+      exit 0
+    fi
+    exec ${pkgs.wl-mirror}/bin/wl-mirror --fullscreen-output "$target" eDP-1
+  '';
+
 in
 {
 
@@ -100,6 +114,7 @@ in
             // presenting. repeat=false: a toggle that repeats while the key
             // is held switches itself straight back off.
             Mod+P repeat=false hotkey-overlay-title="Toggle Keep-Awake: Noctalia" { spawn "noctalia" "msg" "caffeine-toggle"; }
+            Mod+Alt+M repeat=false hotkey-overlay-title="Toggle Mirroring: wl-mirror" { spawn "${toggleMirror}"; }
 
             XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up"; }
             XF86AudioLowerVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-down"; }
