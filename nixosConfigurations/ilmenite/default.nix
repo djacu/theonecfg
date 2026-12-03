@@ -19,10 +19,10 @@
   config = {
     system.stateVersion = "26.05";
 
-    # On a kernel bump, revisit the two workarounds in hibernation.nix:
-    # whether the kernel now carries the btintel_pcie sleep fix (7.3.6 or
-    # later, no 6.18.y), and the udevadm monitor check described above the
-    # ACAD udev rule.
+    # On a kernel bump, revisit two workarounds in
+    # theonecfg.hardware.framework-13-pro: whether the kernel now carries the
+    # btintel_pcie sleep fix (7.3.6 or later, no 6.18.y), and the udevadm
+    # monitor check described above the ACAD udev rule.
     boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
     # Temporary, for https://github.com/djacu/theonecfg/issues/72. Some
     # reboots leave a firmware error record (BERT) for the next boot, and the
@@ -55,7 +55,11 @@
 
     # Panther Lake is xe-only. nixos-hardware's shared Intel GPU module
     # still defaults to i915 in the initrd and installs both VAAPI
-    # drivers; the Lunar Lake module makes the same two overrides.
+    # drivers; the Lunar Lake module makes the same two overrides. These are
+    # here and not in theonecfg.hardware.framework-13-pro because
+    # nixos-hardware declares the options and is imported host by host, so
+    # a module loaded on every host cannot set them. Replacing nixos-hardware
+    # is the way to move them there.
     hardware.intelgpu.driver = "xe";
     hardware.intelgpu.vaapiDriver = "intel-media-driver";
 
@@ -88,6 +92,7 @@
     users.mutableUsers = false;
     users.users.root.hashedPassword = "$6$efX.JpKjAey2jrYG$kOt..AuFrPPIVTDncVj7vNkIo4MR/9mYG2SaDV2xpSNDEmk8DRxVNmuMI6hcW.CmD6ZDqdIKCj2MAyHnIdrkl/";
 
+    theonecfg.hardware.framework-13-pro.enable = true;
     theonecfg.hardware.level1techs-usbc-dp14-kvm.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
