@@ -90,6 +90,9 @@ in
       nixSearch.enable = mkEnableOption "the Nix Search community plugin" // {
         default = true;
       };
+      ocr.enable = mkEnableOption "the OCR community plugin" // {
+        default = true;
+      };
     };
     templates = {
       qt.enable = mkEnableOption "Noctalia's colours in Qt apps, through qt5ct" // {
@@ -415,6 +418,35 @@ in
         pkgs.fzf
         pkgs.xdg-utils
       ];
+    })
+
+    # Copies the text in a screen region to the clipboard. The key reaches
+    # the plugin through its bar widget, so the widget has to be on the bar.
+    (mkIf cfg.plugins.ocr.enable {
+      programs.noctalia.settings = {
+        plugins = {
+          source = [ (pluginSource "ocr" pkgs.noctalia-community-plugin-ocr) ];
+          enabled = [ "fel/ocr" ];
+        };
+        widget.ocr.type = "fel/ocr:ocr";
+        # A lane set here replaces Noctalia's default for it, which is the
+        # clock alone. The start and end lanes still follow upstream.
+        bar.default.center = [
+          "clock"
+          "ocr"
+        ];
+      };
+      # tesseract comes with every language by default, about 1 GiB.
+      home.packages = [
+        pkgs.grim
+        pkgs.slurp
+        (pkgs.tesseract.override { enableLanguages = [ "eng" ]; })
+      ];
+      wayland.windowManager.niri.extraConfig = mkIf niriEnabled (
+        niriBinds "ocr" ''
+          Mod+Alt+O repeat=false hotkey-overlay-title="Copy Text from a Region: Noctalia" { spawn "noctalia" "msg" "plugin" "fel/ocr:ocr" "all" "ocr-region"; }
+        ''
+      );
     })
 
     # Noctalia's built-in "qt" template writes its palette as a qt5ct and a
