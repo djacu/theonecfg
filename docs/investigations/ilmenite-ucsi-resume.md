@@ -3,7 +3,7 @@
 **Status:** Worked around with a local kernel patch; reported to Framework; kernel patch not yet sent upstream
 **Date:** 2026-11-27 to 2026-11-28
 **Owner:** djacu
-**Context:** Home desk setup in `docs/plans/active/ilmenite-niri-desktop-implementation.md`. Fix:
+**Context:** Home desk setup in `docs/plans/completed/ilmenite-niri-desktop-implementation.md`. Fix:
 `overlays/fixes/linux-ucsi-resume/`.
 
 ## Symptom

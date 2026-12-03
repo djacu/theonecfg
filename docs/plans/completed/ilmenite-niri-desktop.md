@@ -1,8 +1,9 @@
 # Plan: ilmenite: replace Plasma with niri and Noctalia
 
-**Status:** Design approved 2026-11-23, revised the same day after four
-adversarial reviews (see "Review changes"); plan in
-`ilmenite-niri-desktop-implementation.md`
+**Status:** Completed 2026-12-02. The hardware tests passed on 2026-11-23 and
+2026-11-25 and the plan's tuning list is worked through. Design approved
+2026-11-23, revised the same day after four adversarial reviews (see "Review
+changes"); plan in `ilmenite-niri-desktop-implementation.md`
 **Started:** 2026-11-22
 **Owner:** djacu
 **Branch:** `djacu/niri-desktop`
@@ -678,6 +679,12 @@ missing is the "reset encrypted storage" action of the settings window
 (`src/app/application_ui.cpp`). It writes no log line, so who used it is not
 recorded. Not checked: whether the first key is still in KWallet. Nothing
 in this repo needed a change.
+
+Mirroring, which test 14 did not cover, got its key on 2026-12-02.
+`Mod+Alt+M` shows the laptop panel full-screen on the first external screen
+with `wl-mirror` and closes that copy when pressed again. The owner tried
+it at the work desk with the lid open and the Samsung attached, and it
+worked. It was not tried in a meeting room.
 
 Found in use on 2026-11-23, not by a planned test: Signal refused to start
 with "the OS encryption keyring backend has changed from kwallet6 to

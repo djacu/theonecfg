@@ -1,5 +1,5 @@
 # Power policy that a desktop's power daemon would otherwise provide.
-# Design: docs/plans/active/ilmenite-niri-desktop.md.
+# Design: docs/plans/completed/ilmenite-niri-desktop.md.
 { config, pkgs, ... }:
 {
   # Plasma's module used to turn these on.

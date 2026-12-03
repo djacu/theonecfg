@@ -3,7 +3,7 @@
 **Status:** Fixed with a local kernel patch and a udev rule. Not tested with a dock; kernel patch not sent upstream
 **Date:** 2026-11-28
 **Owner:** djacu
-**Context:** Home desk setup in `docs/plans/active/ilmenite-niri-desktop-implementation.md`. Fix:
+**Context:** Home desk setup in `docs/plans/completed/ilmenite-niri-desktop-implementation.md`. Fix:
 `overlays/fixes/linux-xhci-built-in-wake/` and the USB hub rule in `nixosConfigurations/ilmenite/power.nix`.
 
 ## Goal

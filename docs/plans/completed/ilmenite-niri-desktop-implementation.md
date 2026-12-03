@@ -18,7 +18,7 @@ Task 8 is live tuning with the owner.
 noctalia 5.6.0, noctalia-greeter 1.7.1, greetd, home-manager (standalone),
 systemd 262, power-profiles-daemon 0.30, UPower, fprintd 1.94.5.
 
-**Spec:** `docs/plans/active/ilmenite-niri-desktop.md`. Read it first; this
+**Spec:** `docs/plans/completed/ilmenite-niri-desktop.md`. Read it first; this
 plan argues from it and does not repeat its reasoning. Its "Review changes"
 section lists what four adversarial reviews changed on 2026-11-23.
 
@@ -714,7 +714,10 @@ Go through, one at a time, with the owner in the session:
 - a key or bar button for keep-awake (`noctalia msg caffeine-toggle`);
   required by the spec;
 
-- keys for the session menu, clipboard history and `wl-mirror` mirroring;
+- keys for the session menu, clipboard history and `wl-mirror` mirroring.
+  Done: `Mod+Shift+E`, `Mod+V`, and on 2026-12-02 `Mod+Alt+M`, which shows
+  the laptop panel on the first external screen and closes that copy when
+  pressed again;
 
 - column widths on each screen as used;
 
@@ -745,6 +748,10 @@ Go through, one at a time, with the owner in the session:
   2026-11-26): 15 official and about 370 community ones, listed at
   noctalia.dev/plugins.
 
+- the bar and the Control Center (2026-12-02): left at Noctalia's defaults
+  by the owner's choice, except the bar's center lane, which is set in Nix
+  to carry the OCR community plugin's widget after the clock.
+
 - Noctalia's storage-key warning at start-up (see the design doc). Done
   2026-12-02: it stopped on 2026-11-26 when a new key was created, and
   nothing in this repo needed a change.
@@ -771,3 +778,8 @@ host config: landscape with width steps 1/3, 1/2, 2/3 and full; portrait
 rotated, with full width only. Scale and position are the owner's call at
 the desk. Then mark the design doc completed and move both plan files to
 `docs/plans/completed/`.
+
+Done: the two Dells have a scale, a position and the portrait transform in
+`homeConfigurations/ilmenite/djacu/default.nix`. No width steps were set
+for them, so they use the preset widths of niri's default config. Both
+plan files moved on 2026-12-02.

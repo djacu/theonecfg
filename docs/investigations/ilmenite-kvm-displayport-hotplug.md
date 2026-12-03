@@ -3,7 +3,7 @@
 **Status:** Open. Reported to Framework and drm/xe. Workaround: reboot after a KVM power cycle
 **Date:** 2026-11-28
 **Owner:** djacu
-**Context:** Home desk setup in `docs/plans/active/ilmenite-niri-desktop-implementation.md`
+**Context:** Home desk setup in `docs/plans/completed/ilmenite-niri-desktop-implementation.md`
 
 ## Symptom
 
