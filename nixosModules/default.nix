@@ -6,18 +6,16 @@ inputs: {
     }:
     let
 
+      inherit (lib.filesystem)
+        listFilesRecursive
+        ;
+
       inherit (lib.lists)
-        map
+        filter
         ;
 
-      inherit (lib.trivial)
-        flip
-        pipe
-        ;
-
-      inherit (inputs.self.library.path)
-        getDirectoryNames
-        joinParentToPaths
+      inherit (lib.strings)
+        hasSuffix
         ;
 
     in
@@ -27,9 +25,6 @@ inputs: {
         inputs.impermanence.nixosModules.impermanence
         inputs.sops-nix.nixosModules.sops
       ]
-      ++ map (flip pipe [
-        (joinParentToPaths ./.)
-        (flip joinParentToPaths "module.nix")
-      ]) (getDirectoryNames ./.);
+      ++ filter (hasSuffix "module.nix") (listFilesRecursive ./.);
     };
 }
