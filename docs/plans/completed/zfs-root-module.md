@@ -1,6 +1,6 @@
 # Plan: a module for a ZFS root with rollback
 
-**Status:** Design, approved by the owner on 2026-12-05
+**Status:** Completed 2026-12-05; merged to `main` as `7df90f6` and `a41942b`, with all 45 jobs unchanged in `theonecfg-compare-configurations`
 
 **Type:** design
 
