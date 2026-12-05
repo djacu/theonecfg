@@ -17,13 +17,18 @@ let
     genAttrs
     ;
 
+  inherit (lib.filesystem)
+    listFilesRecursive
+    ;
+
   inherit (lib.fixedPoints)
     fix
     ;
 
   inherit (lib.lists)
+    concatMap
+    filter
     last
-    map
     remove
     sort
     toList
@@ -31,6 +36,7 @@ let
 
   inherit (lib.strings)
     concatStringsSep
+    hasSuffix
     match
     versionOlder
     ;
@@ -232,6 +238,7 @@ fix (finalLibrary: {
       Make standalone home-manager modules for each user. Each attribute in the
       output will contain shared modules and user modules specific to that
       user. Each user must have a directory at the root of users directory.
+      Every file named `module.nix`, at any depth, is imported.
 
       # Inputs
 
@@ -260,18 +267,17 @@ fix (finalLibrary: {
              _module = { ... };
              imports = [
                "/nix/store/...-homeModules/users/djacu/module.nix"
-               "/nix/store/...-homeModules/packages/module.nix"
-               "/nix/store/...-homeModules/programs/module.nix"
-               "/nix/store/...-homeModules/services/module.nix"
+               "/nix/store/...-homeModules/users/djacu/programs/git/module.nix"
+               "/nix/store/...-homeModules/packages/admin/module.nix"
+               "/nix/store/...-homeModules/programs/fish/module.nix"
              ];
            };
            ucajd = {
              _module = { ... };
              imports = [
                "/nix/store/...-homeModules/users/ucajd/module.nix"
-               "/nix/store/...-homeModules/packages/module.nix"
-               "/nix/store/...-homeModules/programs/module.nix"
-               "/nix/store/...-homeModules/services/module.nix"
+               "/nix/store/...-homeModules/packages/admin/module.nix"
+               "/nix/store/...-homeModules/programs/fish/module.nix"
              ];
            };
          }
@@ -290,22 +296,29 @@ fix (finalLibrary: {
         usersDirectory = joinParentToPaths parentDirectory [ usersDirName ];
         usernames = getDirectoryNames usersDirectory;
 
-        nonusers = pipe parentDirectory [
+        listModules = flip pipe [
+          listFilesRecursive
+          (filter (hasSuffix "module.nix"))
+        ];
+
+        nonUserModules = pipe parentDirectory [
           getDirectoryNames
           (remove usersDirName)
+          (concatMap (
+            flip pipe [
+              (joinParentToPaths parentDirectory)
+              listModules
+            ]
+          ))
         ];
-        nonUserModules = map (flip pipe [
-          (joinParentToPaths parentDirectory)
-          (flip joinParentToPaths "module.nix")
-        ]) nonusers;
 
       in
       genAttrs usernames (
         flip pipe [
           (joinParentToPaths usersDirectory)
-          (flip joinParentToPaths "module.nix")
-          (userModule: {
-            imports = [ userModule ] ++ nonUserModules;
+          listModules
+          (userModules: {
+            imports = userModules ++ nonUserModules;
           })
         ]
       );

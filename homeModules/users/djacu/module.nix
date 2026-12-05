@@ -1,17 +1,12 @@
 {
   config,
   lib,
-  theonecfg,
   ...
 }:
 let
 
   inherit (builtins)
     baseNameOf
-    ;
-
-  inherit (lib.lists)
-    map
     ;
 
   inherit (lib.modules)
@@ -22,24 +17,9 @@ let
     mkEnableOption
     ;
 
-  inherit (lib.trivial)
-    flip
-    pipe
-    ;
-
-  inherit (theonecfg.library.path)
-    getDirectoryNames
-    joinParentToPaths
-    ;
-
   cfg = config.theonecfg.users.djacu;
 in
 {
-  imports = map (flip pipe [
-    (joinParentToPaths ./.)
-    (flip joinParentToPaths "module.nix")
-  ]) (getDirectoryNames ./.);
-
   options.theonecfg.users.djacu.enable = mkEnableOption "djacu user config";
 
   config = mkIf cfg.enable {

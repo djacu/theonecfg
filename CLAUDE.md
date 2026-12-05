@@ -9,7 +9,7 @@
   - `theonecfg.packages.*` — shared package bundles (admin, developer, networking, nix, ...).
   - `theonecfg.users.djacu.*` — user-specific overrides and extensions. Modules under `homeModules/users/djacu/programs/<name>/` override or extend the shared `theonecfg.programs.<name>` module.
 - Standard module skeleton: declare `options.theonecfg.<path>.enable = mkEnableOption "..."`, then `config = mkIf cfg.enable { ... }`. Inherit `mkEnableOption` from `lib.options` and `mkIf` / `mkMerge` from `lib.modules` in a `let` block at the top.
-- Auto-import: `homeModules/{programs,packages,services}/module.nix` and `homeModules/users/djacu/{programs,profiles}/module.nix` import every `<dir>/module.nix` under them automatically. New modules just need a `module.nix` at the right depth — no manual wiring in a parent file.
+- Auto-import: every file named `module.nix` under `nixosModules/` is imported, at any depth. The same holds under `homeModules/`, where a user gets the files under `users/<name>/` and under every directory beside `users/`. A new module needs only its `module.nix`; there is no parent file to edit, and a file with that name is never left out.
 
 ## Naming
 
