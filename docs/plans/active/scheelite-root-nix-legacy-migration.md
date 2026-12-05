@@ -86,7 +86,7 @@ sudo /run/current-system/bin/switch-to-configuration boot
 
 ### F5 — Rollback-root initrd service interaction
 
-The `rollback-root` unit in `nixosModules/storage/zfs-root/module.nix` runs `zfs rollback -r zroot/local/root@empty` before `sysroot.mount`. Verify the unit
+The `rollback-root` unit in `nixosModules/storage/zfs-root/module.nix` runs `zfs rollback -r scheelite-root/local/root@empty` before `sysroot.mount`. Verify the unit
 name and ordering still hold after the flip:
 
 ```fish
@@ -95,7 +95,7 @@ nix eval --raw '.#nixosConfigurations.scheelite.config.boot.initrd.systemd.servi
 ```
 
 **Acceptance**: still references `sysroot.mount` and
-`zfs-import-zroot.service` respectively (or whatever the new pool's
+`zfs-import-scheelite-root.service` respectively (or whatever the new pool's
 import unit is named). Mountpoint property is not snapshot-recorded,
 so the `@empty` snapshot target remains valid.
 
