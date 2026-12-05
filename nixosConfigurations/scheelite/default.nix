@@ -44,30 +44,10 @@ in
 
     # ZFS
     boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
-    boot.supportedFilesystems = [ "zfs" ];
-    boot.zfs.devNodes = "/dev/disk/by-id";
     boot.zfs.forceImportRoot = true;
     boot.zfs.extraPools = [ "scheelite-tank0" ];
-    services.zfs.autoScrub.enable = true;
-    boot.initrd.systemd.services.rollback-root = {
-      description = "Rollback ZFS root to empty snapshot";
-      wantedBy = [ "initrd.target" ];
-      after = [ "zfs-import-scheelite-root.service" ];
-      before = [ "sysroot.mount" ];
-      unitConfig.DefaultDependencies = "no";
-      serviceConfig.Type = "oneshot";
-      path = [ config.boot.zfs.package ];
-      script = ''
-        zfs rollback -r scheelite-root/local/root@empty && echo "rollback of scheelite-root complete"
-      '';
-    };
 
     networking.hostId = lib.substring 0 8 (builtins.hashString "sha256" config.networking.hostName);
-
-    security.sudo.extraConfig = ''
-      # rollback results in sudo lectures after each reboot
-      Defaults lecture = never
-    '';
 
     time.timeZone = "America/Los_Angeles";
 
@@ -114,6 +94,10 @@ in
 
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.server.enable = true;
+
+    theonecfg.storage.zfs-root.enable = true;
+    theonecfg.storage.zfs-root.rollback.enable = true;
+    theonecfg.storage.zfs-root.rollback.pool = "scheelite-root";
 
     theonecfg.users.djacu.enable = true;
     users.users.djacu.initialHashedPassword = "$y$j9T$W5JJISgEkrLM1NRu.uGR4/$2GXSsgkFimX46x.h.MqUEiLCuWl9kmV0dJoZtX6e78/";

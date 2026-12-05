@@ -160,6 +160,6 @@ Expected:
 ## Related
 
 - `nixosConfigurations/<host>/impermanence.nix` — canonical persist list per host.
-- `nixosConfigurations/<host>/default.nix` — `boot.initrd.systemd.services.rollback-root` lives here.
-- `nixosConfigurations/scheelite/default.nix` — reference implementation of the rollback service.
+- `nixosModules/storage/zfs-root/module.nix` — `boot.initrd.systemd.services.rollback-root` lives here.
+- `nixosConfigurations/<host>/default.nix` — turns the rollback on with `theonecfg.storage.zfs-root.rollback.enable` and names the pool in `rollback.pool`.
 - impermanence's `mount-file` script source: `nix-community/impermanence` on GitHub (look for `mount-file.bash`).

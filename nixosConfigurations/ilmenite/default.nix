@@ -35,21 +35,6 @@
     boot.loader.systemd-boot.enable = true;
     boot.loader.efi.canTouchEfiVariables = true;
     boot.loader.efi.efiSysMountPoint = "/boot";
-    boot.supportedFilesystems = [ "zfs" ];
-    boot.zfs.devNodes = "/dev/disk/by-id";
-
-    boot.initrd.systemd.services.rollback-root = {
-      description = "Rollback ZFS root to empty snapshot";
-      wantedBy = [ "initrd.target" ];
-      after = [ "zfs-import-zroot.service" ];
-      before = [ "sysroot.mount" ];
-      unitConfig.DefaultDependencies = "no";
-      serviceConfig.Type = "oneshot";
-      path = [ config.boot.zfs.package ];
-      script = ''
-        zfs rollback -r zroot/local/root@empty && echo "rollback of zroot complete"
-      '';
-    };
 
     hardware.bluetooth.enable = true;
 
@@ -64,13 +49,6 @@
     hardware.intelgpu.vaapiDriver = "intel-media-driver";
 
     networking.hostId = lib.substring 0 8 (builtins.hashString "sha256" config.networking.hostName);
-
-    security.sudo.extraConfig = ''
-      # rollback results in sudo lectures after each reboot
-      Defaults lecture = never
-    '';
-
-    services.zfs.autoScrub.enable = true;
 
     # Temporary, for https://github.com/djacu/theonecfg/issues/72. The
     # firmware's error record (BERT) is readable only during the boot that
@@ -98,6 +76,10 @@
     theonecfg.profiles.desktop.enable = true;
     theonecfg.desktops.plasma.enable = false;
     theonecfg.desktops.niri.enable = true;
+
+    theonecfg.storage.zfs-root.enable = true;
+    theonecfg.storage.zfs-root.rollback.enable = true;
+    theonecfg.storage.zfs-root.rollback.pool = "zroot";
 
     theonecfg.users.djacu.enable = true;
     users.users.djacu.hashedPassword = "$6$2rwKYZ9BS2cMhZgH$8gq493fkRqJbunY3BnnGTe9Xq4VTEV5u9acyeAEpFZ6yZ1IM9bIkIsHQm3E2l7oHj0NzZw9FdlEEGGK25YMan/";
