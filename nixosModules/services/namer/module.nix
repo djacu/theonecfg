@@ -351,6 +351,9 @@ in
           "namer.service"
           "whisparr.service"
         ];
+        # ffprobe measures each file's resolution for the import quality;
+        # the same ffmpeg namer's package puts on its PATH.
+        path = [ pkgs.ffmpeg ];
         serviceConfig = {
           Type = "oneshot";
           ExecStart = "${shuttleBin}/bin/whisparr-namer-shuttle";

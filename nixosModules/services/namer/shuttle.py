@@ -19,6 +19,7 @@ Invariants (do not break):
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -309,6 +310,54 @@ def pack_complete(download_id, items, inode_index, state):
     return True
 
 
+# Whisparr's WEBDL quality ids (Quality.cs) at the deployed build.
+WEBDL_QUALITIES = {2160: (18, "WEBDL-2160p"), 1080: (3, "WEBDL-1080p"),
+                   720: (5, "WEBDL-720p"), 480: (8, "WEBDL-480p")}
+
+
+def resolution_for(width, height):
+    """Whisparr's own media-info thresholds (AugmentQualityFromMediaInfo.cs)."""
+    if width >= 3200 or height >= 2100:
+        return 2160
+    if width >= 1800 or height >= 1000:
+        return 1080
+    if width >= 1200 or height >= 700:
+        return 720
+    return 480
+
+
+def probe_dimensions(path):
+    """(width, height) of the first video stream, or None."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height", "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=120, check=True).stdout
+        stream = json.loads(out)["streams"][0]
+        return int(stream["width"]), int(stream["height"])
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, IndexError):
+        return None
+
+
+def measured_quality(path, fallback):
+    """The WEBDL quality at the file's measured resolution, or `fallback`
+    when the file cannot be measured. For a download it cannot match to a
+    series, Whisparr's manualimport listing guesses resolution from the
+    file extension (.mp4 -> WEBDL-480p), and ManualImport stores whatever
+    quality the request carries, so the file is the only reliable source."""
+    dims = probe_dimensions(path)
+    if not dims or not all(dims):
+        print(f"quality: could not measure {path}, using the listed quality",
+              file=sys.stderr)
+        return fallback
+    resolution = resolution_for(*dims)
+    quality_id, name = WEBDL_QUALITIES[resolution]
+    revision = (fallback or {}).get("revision") or {"version": 1, "real": 0, "isRepack": False}
+    return {"quality": {"id": quality_id, "name": name, "source": "web",
+                        "resolution": resolution},
+            "revision": revision}
+
+
 def _confirm_command(api, command_id, timeout=900):
     # Generous: the batched imports are serial multi-GB cross-dataset
     # copies; 120 s would false-fail large batches.
@@ -410,7 +459,7 @@ def harvest(api, env, state):
             batch = []
             for dest_path, key, entry, episode_ids, series_id, pei in group:
                 item = items.get(entry["original_path"], {})
-                quality = item.get("quality") or pei.get("quality")
+                quality = measured_quality(dest_path, item.get("quality") or pei.get("quality"))
                 languages = item.get("languages") or pei.get("languages")
                 if not quality:
                     # Nulls corrupt the import at this build; defer + report.
@@ -463,8 +512,8 @@ def import_untracked(api, dest_path):
     """Import an orphaned-but-matched dest file (original gone) from its
     scratch path, WITHOUT a downloadId. Frees the pinned bytes on success.
     Confirmation is the episode's hasFile flip (history has no downloadId
-    to filter by for untracked imports). Quality comes from the parse
-    (spec: "quality from the parse"), item echo as fallback."""
+    to filter by for untracked imports). Quality is measured from the file,
+    with the parse and then the item echo as fallbacks."""
     stem = canonical_stem(dest_path)
     parse = api.get("/api/v3/parse", {"title": stem}) or {}
     series = parse.get("series")
@@ -478,7 +527,7 @@ def import_untracked(api, dest_path):
              api.get("/api/v3/manualimport", {
                  "folder": str(dest_path.parent), "filterExistingFiles": "true"}) or []}
     item = items.get(str(dest_path), {})
-    quality = pei.get("quality") or item.get("quality")
+    quality = measured_quality(dest_path, pei.get("quality") or item.get("quality"))
     languages = pei.get("languages") or item.get("languages")
     if not quality:
         return "no_match"

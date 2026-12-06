@@ -4,6 +4,7 @@ import time
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 import shuttle
 
@@ -227,6 +228,46 @@ class TestHarvestHelpers(unittest.TestCase):
         self.assertEqual([c for c in api.calls if c[0] == "POST"], [])
 
 
+class TestQuality(unittest.TestCase):
+    def test_resolution_for_shapes_seen_in_the_library(self):
+        cases = {
+            (1920, 1080): 1080, (1920, 942): 1080, (1916, 1076): 1080,
+            (2560, 1440): 1080, (1080, 1920): 1080, (810, 1440): 1080,
+            (1708, 960): 720, (1280, 720): 720,
+            (720, 404): 480, (640, 360): 480,
+            (3840, 2158): 2160, (2160, 3840): 2160,
+        }
+        for (w, h), want in cases.items():
+            self.assertEqual(shuttle.resolution_for(w, h), want, (w, h))
+
+    def test_measured_quality_replaces_the_listed_guess(self):
+        listed = {"quality": {"id": 8, "name": "WEBDL-480p"},
+                  "revision": {"version": 2, "real": 0, "isRepack": True}}
+        with mock.patch.object(shuttle, "probe_dimensions", return_value=(1920, 1080)):
+            q = shuttle.measured_quality("/x.mp4", listed)
+        self.assertEqual(q["quality"], {"id": 3, "name": "WEBDL-1080p",
+                                        "source": "web", "resolution": 1080})
+        self.assertEqual(q["revision"], listed["revision"])
+
+    def test_measured_quality_without_a_listed_quality(self):
+        with mock.patch.object(shuttle, "probe_dimensions", return_value=(1280, 720)):
+            q = shuttle.measured_quality("/x.mp4", None)
+        self.assertEqual(q["quality"]["id"], 5)
+        self.assertEqual(q["revision"], {"version": 1, "real": 0, "isRepack": False})
+
+    def test_measured_quality_falls_back_when_unmeasurable(self):
+        listed = {"quality": {"id": 8}}
+        for dims in (None, (0, 0)):
+            with mock.patch.object(shuttle, "probe_dimensions", return_value=dims):
+                self.assertIs(shuttle.measured_quality("/x.mp4", listed), listed)
+
+    def test_probe_dimensions_of_a_non_video_is_none(self):
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+            f.write(b"not a video")
+            f.flush()
+            self.assertIsNone(shuttle.probe_dimensions(f.name))
+
+
 class TestHarvest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -237,6 +278,10 @@ class TestHarvest(unittest.TestCase):
         self.downloads = self.root / "downloads"
         self.downloads.mkdir()
         self.state_file = str(self.root / "state.json")
+        # The fixtures are not real videos; tests that need a measurement set one.
+        probe = mock.patch.object(shuttle, "probe_dimensions", return_value=None)
+        self.probe = probe.start()
+        self.addCleanup(probe.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -294,6 +339,29 @@ class TestHarvest(unittest.TestCase):
         self.assertEqual(f["seriesId"], 5)
         self.assertIsNotNone(f["quality"])
         self.assertIsNotNone(f["languages"])
+
+    def test_harvest_sends_the_measured_quality(self):
+        video, dest, state = self.make_rescued_file()
+        self.probe.return_value = (1920, 1080)
+        mi_item = {"path": str(video), "episodes": [], "rejections": [],
+                   "downloadId": "AAA",
+                   # what the listing guesses for a .mp4 with no resolution in its name
+                   "quality": {"quality": {"id": 8, "name": "WEBDL-480p"},
+                               "revision": {"version": 1, "real": 0, "isRepack": False}}}
+        api = FakeApi({
+            ("GET", "/api/v3/parse"): {"series": {"id": 5},
+                                       "episodes": [{"id": 7, "hasFile": False}],
+                                       "parsedEpisodeInfo": {}},
+            ("GET", "/api/v3/manualimport"): [mi_item],
+            ("POST", "/api/v3/command"): {"id": 99},
+            ("GET", "/api/v3/command/99"): {"status": "completed"},
+            ("GET", "/api/v3/history"): {"records": [
+                {"eventType": "downloadFolderImported", "episodeId": 7}]},
+        })
+        shuttle.harvest(api, self.env(), state)
+        self.probe.assert_called_with(dest)
+        cmd = [c for c in api.calls if c[0] == "POST" and c[1] == "/api/v3/command"][0][2]
+        self.assertEqual(cmd["files"][0]["quality"]["quality"]["name"], "WEBDL-1080p")
 
     def test_harvest_hasfile_own_history_closes(self):
         video, dest, state = self.make_rescued_file()
@@ -425,6 +493,9 @@ class TestOrphansAndReconcile(unittest.TestCase):
         self.downloads = self.root / "downloads"
         self.downloads.mkdir()
         self.state_file = str(self.root / "state.json")
+        probe = mock.patch.object(shuttle, "probe_dimensions", return_value=None)
+        self.probe = probe.start()
+        self.addCleanup(probe.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -463,6 +534,25 @@ class TestOrphansAndReconcile(unittest.TestCase):
         self.assertNotIn("downloadId", cmd["files"][0])
         self.assertEqual(cmd["importMode"], "copy")
         self.assertIsNotNone(cmd["files"][0]["quality"])
+
+    def test_import_untracked_sends_the_measured_quality(self):
+        dest = self.orphan_dest()
+        self.probe.return_value = (3840, 2160)
+        parse_states = iter([
+            {"series": {"id": 5}, "episodes": [{"id": 7, "hasFile": False}],
+             "parsedEpisodeInfo": {"quality": {"quality": {"id": 3}}}},
+            {"series": {"id": 5}, "episodes": [{"id": 7, "hasFile": True}]},
+        ])
+        api = FakeApi({
+            ("GET", "/api/v3/parse"): lambda p: next(parse_states),
+            ("GET", "/api/v3/manualimport"): [],
+            ("POST", "/api/v3/command"): {"id": 100},
+            ("GET", "/api/v3/command/100"): {"status": "completed"},
+        })
+        self.assertEqual(shuttle.import_untracked(api, dest), "imported")
+        self.probe.assert_called_with(dest)
+        cmd = [c for c in api.calls if c[0] == "POST"][0][2]
+        self.assertEqual(cmd["files"][0]["quality"]["quality"]["id"], 18)
 
     def test_import_untracked_duplicate_keeps_pin(self):
         dest = self.orphan_dest()

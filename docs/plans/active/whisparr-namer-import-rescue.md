@@ -164,8 +164,12 @@ Whisparr (verified at deployed commit `437da72`; clone kept at
   `POST /api/v3/command` with `name=ManualImport` (NOT POST
   /manualimport — that's reprocess). Per-file `quality` and
   `languages` are applied verbatim and effectively mandatory — omitted
-  values import broken records at this build. Echo them from the GET
-  item (or `/parse`'s parsedEpisodeInfo).
+  values import broken records at this build. For a download it cannot
+  match to a series, the GET guesses quality from the file extension
+  alone (`.mp4`/`.wmv` → WEBDL-480p, `.mkv` → WEBDL-720p), so quality
+  is measured from the file (ffprobe, Whisparr's own resolution
+  thresholds); languages are echoed from the GET item (or `/parse`'s
+  parsedEpisodeInfo).
 - **A download is marked Imported when imported-episode-count ≥
   `Math.Max(1, RemoteEpisode?.Episodes?.Count ?? 1)`**
   (`ManualImportService.cs:549-558`) — for single-scene grabs that is
@@ -207,8 +211,8 @@ Whisparr (verified at deployed commit `437da72`; clone kept at
   media dataset) and ignores `downloadId` entirely — feeding library
   files instead of the download's. The degraded shape is already
   covered by treating "no episodes assigned" (not just "has
-  rejections") as feedable, and its Unknown quality is guarded by the
-  harvest's parse-fallback for the quality echo.
+  rejections") as feedable, and its Unknown quality is replaced by the
+  quality the harvest measures from the file.
 - Confirmation: command completion ≠ import success (failed
   ImportResults still complete the command). Confirm via
   `GET /api/v3/history?downloadId=X&eventType=3`
@@ -324,7 +328,7 @@ is Whisparr's import into the library.
    cross-check) → state → `{downloadId, originalPath}`; Whisparr
    `/parse` on the canonical name → series + episode (auto-adding a
    missing site unmonitored first if needed); then ONE ManualImport
-   command per downloadId batching ALL its matched files, `importMode: copy`, quality/languages echoed from the GET. Whisparr makes the
+   command per downloadId batching ALL its matched files, `importMode: copy`, quality measured from the file, languages echoed from the GET. Whisparr makes the
    one real copy into `/tank0/media/adult/...` (inode Y), named by
    *its* naming config, catalogued. Import confirmed via the history
    API, then the `dest/` link is unlinked and the state entry closed.
@@ -507,10 +511,12 @@ Harvest:
    a fed file, so neither case may hold the pack back. Then ONE
    `POST /api/v3/command {name: ManualImport, importMode: "copy", files: [...]}` per downloadId, batching all its dest-matched files;
    per file: path (originalPath), folderName, seriesId, episodeIds,
-   downloadId, and quality + languages echoed from the GET
-   manualimport item, falling back to `/parse`'s parsedEpisodeInfo
-   when the item lookup misses or carries Unknown (mandatory — nulls
-   corrupt the import at this build; still-missing → defer + report).
+   downloadId, quality as WEBDL at the resolution ffprobe measures on
+   the dest file (Whisparr's thresholds), and languages echoed from the
+   GET manualimport item, falling back to `/parse`'s parsedEpisodeInfo
+   when the item lookup misses (mandatory — nulls corrupt the import at
+   this build). An unmeasurable file falls back to the GET item's
+   quality, then the parse's; still-missing → defer + report.
    Poll the command (generous timeout — the copies are multi-GB and
    serial), then confirm via
    `GET /api/v3/history?downloadId=X&eventType=3` per file — command
@@ -524,7 +530,8 @@ Harvest:
    exists (torrent gone — pack pin matched later, or out-of-band
    removal) is imported FROM ITS SCRATCH PATH via folder-mode manual
    import (no downloadId; same parse/series/hasFile guards; quality
-   from the parse). Confirmation: episode hasFile flip (history has no
+   measured from the file, the parse as fallback). Confirmation:
+   episode hasFile flip (history has no
    downloadId to filter by). Confirmed → unlink → bytes freed.
 
 Reconciliation (every sweep, after harvest):
