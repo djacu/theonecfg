@@ -1,6 +1,6 @@
 # Plan: modules for ilmenite's power and hibernation settings
 
-**Status:** Completed 2026-12-05 on the branch, as commits `61ff750`, `abc4ade`, `0ec8fdf`, `1941e9f` and `a5f40ed`. The text had one review pass and is not stamped. Nothing was run on the laptop.
+**Status:** Completed 2026-12-05; merged to `main` as `d53be0a`, `99af98d`, `8485aee`, `f956462` and `e619b51`. The text had one review pass and is not stamped. Nothing was run on the laptop.
 
 **Type:** design
 
