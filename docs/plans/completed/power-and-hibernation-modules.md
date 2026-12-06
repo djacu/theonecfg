@@ -1,6 +1,6 @@
 # Plan: modules for ilmenite's power and hibernation settings
 
-**Status:** Draft, not reviewed; waiting for the owner's approval
+**Status:** Completed 2026-12-05 on the branch, as commits `61ff750`, `abc4ade`, `0ec8fdf`, `1941e9f` and `a5f40ed`. The text had one review pass and is not stamped. Nothing was run on the laptop.
 
 **Type:** design
 
@@ -25,7 +25,7 @@ These are pieces P5 and P6 of `docs/investigations/host-coupling-survey.md`. The
 
 ### Assumptions
 
-- ilmenite's system changes only in the order of its udev rules. Checked by evaluation: with both host files switched off and the four pieces written as scratch modules, one derivation differs, `extra-udev-rules`, and it holds the same rules. The real files place the rules differently from the scratch modules, so the order is compared again after the change is made.
+- ilmenite's system changes only in the order of its udev rules. Checked by evaluation before the work: with both host files switched off and the four pieces written as scratch modules, one derivation differed, `extra-udev-rules`, and it held the same rules. After the work a second derivation differs, `unit-zfs-import-zroot.service`: the unit lists its two orderings, after the resume unit and after the LUKS unlock, the other way round, because one now comes from the module and one from the host. The scratch check had both in the old order. The owner accepted the difference; systemd does not read an order into the list. The unit is in the initrd, so the initrd is rebuilt.
 - The copy of nixpkgs' rule for root pools gives `[ "zroot" ]` on ilmenite. Checked by evaluation.
 - PowerDevil sets the power profile under Plasma. Not checked. A comment in `power.nix` says PowerDevil used to do this on ilmenite. It is the reason `acPowerProfile` is off by default.
 - A desktop session can take the lid and the power key over from logind. For the lid under Plasma, `docs/plans/completed/ilmenite-hibernation.md` records it. For the power key it is not checked.
@@ -210,7 +210,7 @@ Other documents cite the two host files: `docs/plans/active/framework-13-pro-mod
 - Evaluate ilmenite with the sleep module on and `HandleLidSwitch` set to another value, and confirm the error for conflicting definitions.
 - Evaluate ilmenite with the resume device removed and confirm that both resume assertions stop the evaluation.
 - Evaluate argentite, which force-imports its root pool and has no swap, with `allowHibernation` on and with the sleep module on, and read the errors.
-- Commit, then run `nix run .#theonecfg-compare-configurations -- main HEAD`. The module commits must report no changed job. The host commit must report ilmenite as the one changed job, with `extra-udev-rules` as the one cause.
+- Commit, then run `nix run .#theonecfg-compare-configurations -- main HEAD`. The module commits must report no changed job. The host commit must report ilmenite as the one changed job, with `extra-udev-rules` as the one cause. As run: the module commits gave 45 jobs the same, and the host commit gave ilmenite as the one changed job with two causes, `extra-udev-rules` and `unit-zfs-import-zroot.service`.
 - Compare ilmenite's udev rules before and after with empty lines removed and sorted. They must be equal.
 - Read ilmenite's udev rules unsorted and confirm that the rule that starts `power-profile-ac.service` comes before the `acad-reread` rule.
 
