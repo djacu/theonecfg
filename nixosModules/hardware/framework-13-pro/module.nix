@@ -38,6 +38,8 @@ in
       // {
         default = true;
       };
+
+    acPowerProfile.enable = mkEnableOption "the performance power profile on AC and the balanced profile on battery";
   };
 
   config = mkIf cfg.enable (mkMerge [
@@ -109,6 +111,49 @@ in
       '';
     })
 
+    # This block is before the acAdapterReread block so that its udev rule
+    # comes first: on an adapter event the service is then started before the
+    # other rule's program begins its one-second wait.
+    (mkIf cfg.acPowerProfile.enable {
+      # Performance on AC, balanced on battery. Off by default: a desktop's
+      # own power daemon may set the profile too, and the two would fight.
+      # Design: docs/plans/completed/ilmenite-niri-desktop.md.
+      services.power-profiles-daemon.enable = true;
+
+      # Wanted by graphical.target, not multi-user.target: the daemon orders
+      # itself after multi-user.target, and a unit wanted by that target and
+      # ordered after the daemon is dropped by systemd to break the loop.
+      systemd.services.power-profile-ac = {
+        description = "Set the power profile from the AC adapter state";
+        wantedBy = [ "graphical.target" ];
+        after = [ "power-profiles-daemon.service" ];
+        requires = [ "power-profiles-daemon.service" ];
+        path = [ pkgs.power-profiles-daemon ];
+        serviceConfig.Type = "oneshot";
+        script = ''
+          set_profile() {
+            read -r online < /sys/class/power_supply/ACAD/online
+            if [ "$online" = 1 ]; then profile=performance; else profile=balanced; fi
+            powerprofilesctl set "$profile"
+          }
+          set_profile
+          # The adapter's first event can carry a stale state, and a start request
+          # that arrives while this is running is merged, not queued.
+          sleep 2
+          set_profile
+        '';
+      };
+
+      services.udev.extraRules = ''
+        SUBSYSTEM=="power_supply", KERNEL=="ACAD", ACTION=="change", RUN+="${config.systemd.package}/bin/systemctl --no-block start power-profile-ac.service"
+      '';
+
+      # The charger can change while asleep.
+      powerManagement.resumeCommands = ''
+        ${config.systemd.package}/bin/systemctl --no-block start power-profile-ac.service
+      '';
+    })
+
     (mkIf cfg.acAdapterReread.enable {
       # This firmware notifies the ACPI AC device before the adapter state has
       # changed. drivers/acpi/ac.c reads the state once in the notify handler
@@ -116,8 +161,8 @@ in
       # machines), so on an unplug the change uevent still carried ONLINE=1.
       # upower reads sysfs a few milliseconds later and sometimes loses the
       # race, then reports AC until the next plug event, and anything that
-      # follows UPower stays on the AC state while on battery. (ilmenite's
-      # power-profile-ac.service also runs on these events.) So a second after
+      # follows UPower stays on the AC state while on battery. (The
+      # acPowerProfile block's service also runs on these events.) So a second after
       # every adapter event, re-read the state and re-emit the event if the
       # original carried a stale value. The re-emitted event carries the fresh
       # value, so it does not re-emit again. Do not re-emit from the battery's
