@@ -62,7 +62,7 @@ let
     pnpmDeps = fetchPnpmDeps {
       inherit (finalAttrs) pname version src;
       fetcherVersion = 4;
-      hash = "sha256-s1aFqnh9WwuiDjkbRsnzNCiFTS1VgtcNUxwxHHxSqls=";
+      hash = "sha256-edaHUXm4FoIuWRKRnhYNqehCnwc5eNq0+Np6jNY1spU=";
     };
 
     nativeBuildInputs = [

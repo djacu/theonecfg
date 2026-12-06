@@ -51,7 +51,7 @@ in
       # paste the real hash from the error message.
       package = pkgs.caddy.withPlugins {
         plugins = [ "github.com/caddy-dns/porkbun@v0.3.1" ];
-        hash = "sha256-8DrezGjdIUq9tBvbK7UuVDeQPuzUdBsmIkI79YDCTOQ=";
+        hash = "sha256-YwOZ6e/k4kHk1b88MOejEr0Oa610ogeGPZc0QJxfek8=";
       };
 
       # `acme_dns` makes Caddy issue every vhost's cert via Porkbun DNS-01
