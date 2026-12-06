@@ -40,6 +40,8 @@ in
       };
 
     acPowerProfile.enable = mkEnableOption "the performance power profile on AC and the balanced profile on battery";
+
+    usbHubWake.enable = mkEnableOption "waking from sleep through USB hubs. This needs the kernel patch in overlays/fixes/linux-xhci-built-in-wake, which is applied to linux_6_18 only";
   };
 
   config = mkIf cfg.enable (mkMerge [
@@ -181,6 +183,25 @@ in
           read -r online < /sys/class/power_supply/ACAD/online
           [ "$online" = "$POWER_SUPPLY_ONLINE" ] || echo change > /sys/class/power_supply/ACAD/uevent
         ''}"
+      '';
+    })
+
+    (mkIf cfg.usbHubWake.enable {
+      # Let a keyboard behind a hub (a KVM, a dock) wake the laptop, and
+      # plugging a KVM or a dock in while asleep: hubs start with wakeup off
+      # and do not pass on a keyboard's signal, and only an armed root hub wakes
+      # on connect. An armed root hub also wakes on disconnect; the webcam drops
+      # off USB in s2idle, and overlays/fixes/linux-xhci-built-in-wake keeps that
+      # from ending each suspend. Hubs present at boot are bound in the initrd,
+      # before these rules load, and coldplug replays only "add"; a hub plugged
+      # in later gets power/wakeup only once configured, after "add", hence
+      # "bind" too.
+      #
+      # That patch is applied to linux_6_18 only, so this block needs a host
+      # that pins that kernel from this repository's package set. Off by
+      # default: without the patch every suspend ends at once.
+      services.udev.extraRules = ''
+        ACTION=="add|bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="09", TEST=="power/wakeup", ATTR{power/wakeup}="enabled"
       '';
     })
 
