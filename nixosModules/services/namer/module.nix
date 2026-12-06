@@ -43,8 +43,9 @@ let
   namerSettings = lib.recursiveUpdate {
     namer = {
       porndb_token = config.sops.placeholder."namer/tpdb-token";
-      # Whisparr-parseable shape; used for `namer rename` CLI runs.
-      inplace_name = "{full_site} - {date} - {name} [WEBDL-{resolution}].{ext}";
+      # Whisparr-parseable shape; used for `namer rename` CLI runs. Title
+      # capped as in new_relative_path_name below.
+      inplace_name = "{full_site} - {date} - {name:.150} [WEBDL-{resolution}].{ext}";
       # Default 300 (MiB) would silently skip short scenes.
       min_file_size = 0;
       write_namer_log = false;
@@ -87,8 +88,11 @@ let
       queue_limit = 0;
       # The watchdog's dest naming key (NOT inplace_name). Default contains
       # a {full_site}/ subdirectory; pinned FLAT so the shuttle's harvest
-      # is a flat scan of dest/.
-      new_relative_path_name = "{full_site} - {date} - {name} [WEBDL-{resolution}].{ext}";
+      # is a flat scan of dest/. The title is cut to 150 characters: long
+      # JAV titles made names over the 255-byte filename limit, and namer
+      # raised ENAMETOOLONG and left the file in work/. The cap counts
+      # characters, so a long non-ASCII title can still exceed it.
+      new_relative_path_name = "{full_site} - {date} - {name:.150} [WEBDL-{resolution}].{ext}";
       watch_dir = "${cfg.scratchDir}/watch";
       work_dir = "${cfg.scratchDir}/work";
       failed_dir = "${cfg.scratchDir}/failed";
