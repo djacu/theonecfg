@@ -1320,6 +1320,10 @@ ______________________________________________________________________
 
 ### Task 7a: Force the timer path (conditional)
 
+Note 2026-12-06: the premise of this task was wrong. The alarm path checks
+the delay timer too, and test 3 failed on systemd missing that timer; see
+test 3a in the verification document. The task is kept as it was run.
+
 Run only if test 3 showed the firmware alarm path misjudging the timed wake
 (the machine came back awake after the delay and never hibernated). Skip
 otherwise and note "not needed" in the verification doc's Decision.

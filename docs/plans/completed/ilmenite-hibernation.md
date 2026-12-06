@@ -105,7 +105,9 @@ powerdevil 6.7.4; kernel 6.18). Re-verify after a pin bump.
   firmware-alarm path only when every battery's `alarm` attribute is greater
   than zero (`src/sleep/battery-capacity.c`); on that path a wake is judged by
   the SMBIOS wake-up type byte, and a wake that does not read as "APM Timer"
-  makes systemd-sleep exit with the machine awake. On the timer path the
+  makes systemd-sleep exit with the machine awake. (Corrected 2026-12-06:
+  incomplete. On that path systemd also hibernates when its
+  `HibernateDelaySec` timer has fired.) On the timer path the
   deadline is `now + HibernateDelaySec`, re-armed on every wake while on AC
   when `HibernateOnACPower=no`, and each sleep interval is the smaller of the
   remaining delay and a drain-rate estimate, or `SuspendEstimationSec`
@@ -450,7 +452,9 @@ Results go into `docs/investigations/ilmenite-hibernation-verification.md`.
   misreported that byte (SoftwareFirmwareIssueTracker#29), and the symptom
   would be a machine that wakes at the deadline, stays awake ten seconds until
   Plasma re-suspends it, and never hibernates. Verified lever: a udev rule
-  writing `0` to the alarm attribute forces the timer path.
+  writing `0` to the alarm attribute forces the timer path. (Corrected
+  2026-12-06: the alarm path checks the delay timer as well, so this risk
+  did not exist in that form; see "What the hardware changed".)
 - Plasma has no fallback: with mode 3, a session whose start-up query to
   logind said "no" has a lid that does nothing. Hardware test 6 checks the
   answer, and the Plasma power page shows the mode only when it is available.
@@ -511,6 +515,10 @@ with its failing test in `docs/investigations/ilmenite-hibernation-verification.
   judges a wake by the SMBIOS wake-up type, which this firmware does not
   update on a resume from s2idle, so the timed wake read as manual and the
   machine stayed on. With the alarm off systemd uses its own timer loop.
+  Corrected 2026-12-06: this reading was wrong. The alarm path checks the
+  delay timer too, verification test 3a failed on the timer miss described
+  below, and the rule did not fix it. What the rule does is in its comment
+  in the Framework 13 Pro module.
 
 One limitation accepted on 2026-10-05: systemd polls its timer descriptor
 with a zero timeout after the suspend returns and can miss the expiry
