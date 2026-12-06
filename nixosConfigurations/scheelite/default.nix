@@ -183,6 +183,37 @@ in
           max_seeding_time_enabled = true;
           max_seeding_time = 20160; # 14 days, in minutes — tune freely
           max_ratio_act = 0; # 0 = Pause when a limit is hit (never deletes)
+          # Never download the ad clips some JAV release groups bundle with
+          # every movie; otherwise each one becomes an entry in namer's
+          # failed/ list. qBt marks a file "do not download" at add time
+          # when its name or any parent folder's name matches a pattern
+          # (wildcards, case-insensitive, whole name). The setting is
+          # global: on 2026-12-05 these matched files only in the whisparr
+          # category, none larger than 127 MB. Renamed promo clips
+          # (<CODE>-EP.mp4 and the like) are left out on purpose, since a
+          # suffix pattern could match real files.
+          excluded_file_names_enabled = true;
+          excluded_file_names = lib.concatStringsSep "\n" [
+            "2048"
+            "宣傳文件"
+            "*22HY.CC*"
+            "*GM85.CC*"
+            "*369HG.CC*"
+            "*996gg.cc*"
+            "台湾uu美少女直播*"
+            "社 區 最 新 情 報.*"
+            "★還在看A片*"
+            "*鬥羅3D*"
+            "*糖果短剧*"
+            "*PLUS18GAMES*"
+            "*AI短剧*"
+            "*AI短劇*"
+            "manko.fun.*"
+            "91Fans.*"
+            "樂搜十大排行.*"
+            "約会.*"
+            "遊戲大戰.*"
+          ];
         };
       };
       # prowlarrTags follow a content-type taxonomy: each app's tag list
