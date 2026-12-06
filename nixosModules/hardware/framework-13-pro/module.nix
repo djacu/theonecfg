@@ -101,13 +101,32 @@ in
     })
 
     (mkIf cfg.batteryAlarmOff.enable {
-      # systemd's suspend-then-hibernate takes the firmware battery-alarm path
-      # when the battery exposes an alarm, and on that path it decides whether a
-      # wake was the timer by reading the SMBIOS wake-up type, which this
-      # firmware does not update on a resume from s2idle: the timed wake was
-      # treated as manual and the machine stayed on (verification test 3).
-      # With the trip point disabled the alarm reads 0 and systemd uses its own
-      # timer loop, which also handles the low-battery estimate.
+      # The alarm decides how systemd's suspend-then-hibernate handles a low
+      # battery while suspended. Above 0, systemd leaves it to the firmware: it
+      # expects the alarm to wake the machine and the SMBIOS wake-up type to
+      # read "APM Timer". At 0, systemd estimates the discharge rate and wakes
+      # to check by itself. This rule picks the second. The firmware's way is
+      # untested on this machine; on other Framework 13 models the wake-up type
+      # read "Power Switch" after a timed wake
+      # (https://github.com/systemd/systemd/issues/35743).
+      #
+      # The rule holds only until the next resume. The kernel's battery driver
+      # puts the default back when it finds 0 after a suspend or a hibernate
+      # (battery_notify in drivers/acpi/battery.c, read in 6.18.64) and sends
+      # no event, so the rule runs again only at the next battery event, such
+      # as plugging or unplugging the charger. Fifteen minutes on battery
+      # brought none (2026-12-06).
+      #
+      # The rule does not decide whether the timed wake hibernates. Either way
+      # systemd polls its timer once after the wake, and the kernel sets the
+      # RTC wake alarm in whole seconds, rounded down. When the machine is
+      # back before the timer has expired, systemd takes the wake for a manual
+      # one and does not hibernate: 9 of 32 timed wakes between 2026-10-04 and
+      # 2026-12-05 (https://github.com/systemd/systemd/issues/38193). With the
+      # lid closed, logind suspends again about 30 seconds later and the next
+      # timer gets another try. Verification test 3a was such a miss, 119.3 s
+      # against a 120 s timer; it was recorded as a wake-up type problem, and
+      # this rule was added for it.
       services.udev.extraRules = ''
         SUBSYSTEM=="power_supply", KERNEL=="BAT1", ATTR{alarm}="0"
       '';
