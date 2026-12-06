@@ -12,9 +12,6 @@ in
   config = lib.mkIf cfg.enable {
     programs.zellij = {
       enable = true;
-      enableBashIntegration = true;
-      enableFishIntegration = true;
-      enableZshIntegration = true;
       settings = {
         theme = "nord";
       };
