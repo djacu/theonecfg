@@ -1,6 +1,6 @@
 # Plan: a hardware module for the Framework Laptop 13 Pro
 
-**Status:** Design, waiting for approval
+**Status:** Completed 2026-12-02; merged to `main` as `45638a9` and `e85a48f`. The text is not stamped. The module's `acPowerProfile` and `usbHubWake` flags came later, with `docs/plans/completed/power-and-hibernation-modules.md`.
 
 **Type:** design
 
@@ -8,7 +8,7 @@
 
 **Owner:** djacu
 
-**Branch:** `djacu/framework-13-pro-module`
+**Branch:** `djacu/framework-13-pro-module`, merged and deleted
 
 ## For the reader
 

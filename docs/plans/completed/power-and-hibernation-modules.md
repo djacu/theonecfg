@@ -1,6 +1,6 @@
 # Plan: modules for ilmenite's power and hibernation settings
 
-**Status:** Completed 2026-12-05; merged to `main` as `d53be0a`, `99af98d`, `8485aee`, `f956462` and `e619b51`. The text had one review pass and is not stamped. Nothing was run on the laptop.
+**Status:** Completed 2026-12-05; merged to `main` as `d53be0a`, `99af98d`, `8485aee`, `f956462` and `e619b51`. The text had one review pass and is not stamped. ilmenite was switched to it on 2026-12-06: the running system was the one `main` builds, the two adapter udev rules were in the designed order, the units were loaded, the profile was `balanced` on battery and the ARC cap was set. An adapter unplug and plug and a hibernate cycle on the new modules have not been reported.
 
 **Type:** design
 
@@ -201,7 +201,7 @@ The comment above the kernel package in `default.nix`, which lists what to revis
 
 Both host files are deleted. Each comment moves with the setting it explains. A comment that names niri, Plasma or this host is reworded for a module. The two file headers point to `docs/plans/completed/ilmenite-niri-desktop.md` and `docs/plans/completed/ilmenite-hibernation.md`; those pointers move into the comments of the blocks they belong to.
 
-Other documents cite the two host files: `docs/plans/active/framework-13-pro-module.md`, the survey, two investigations under `docs/investigations/`, and several completed plans and evidence files. They are records of their date and are left as they are.
+Other documents cite the two host files: `docs/plans/completed/framework-13-pro-module.md`, the survey, two investigations under `docs/investigations/`, and several completed plans and evidence files. They are records of their date and are left as they are.
 
 ## How it is checked
 

@@ -4,9 +4,9 @@
 
 **Date:** 2026-12-02
 
-**Status:** not yet run
+**Status:** run by the owner on 2026-12-03. After the reboot all six directories were mounted from `/persist`, no unit had failed and the services were active. Still open: the snapshot `scheelite-root/safe/persist@state-copied` is to be destroyed, and the check of Scrutiny and Seerr in a browser has not been reported.
 
-**Branch:** `djacu/scheelite-persist-service-state`
+**Branch:** `djacu/scheelite-persist-service-state`, merged to `main` as `1db07ac` and `ad0d5ae`, deleted
 
 ## For the reader
 
