@@ -1,6 +1,6 @@
 # Plan: modules for ilmenite's power and hibernation settings
 
-**Status:** Completed 2026-12-05; merged to `main` as `d53be0a`, `99af98d`, `8485aee`, `f956462` and `e619b51`. The text had one review pass and is not stamped. ilmenite was switched to it on 2026-12-06: the running system was the one `main` builds, the two adapter udev rules were in the designed order, the units were loaded, the profile was `balanced` on battery and the ARC cap was set. An adapter unplug and plug and a hibernate cycle on the new modules have not been reported.
+**Status:** Completed 2026-12-05; merged to `main` as `d53be0a`, `99af98d`, `8485aee`, `f956462` and `e619b51`. The text had one review pass and is not stamped. ilmenite was switched to it on 2026-12-06: the running system was the one `main` builds, the two adapter udev rules were in the designed order, the units were loaded, the profile was `balanced` on battery and the ARC cap was set. The same day the owner unplugged and plugged the adapter, and the profile followed both times (`power-profile-ac` ran at 10:59:06 and 10:59:19). A hibernate at 11:06:07 resumed at 11:09:36 through the boot entry with the new initrd, into the same boot, with no failed unit. An attempt five minutes earlier was rolled back by the kernel after a touch on the touchpad while the image was being written.
 
 **Type:** design
 
