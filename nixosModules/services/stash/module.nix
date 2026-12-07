@@ -5,8 +5,10 @@
   ...
 }:
 let
-  inherit (lib.modules) mkIf mkMerge;
+  inherit (lib.lists) filter;
+  inherit (lib.modules) mkDefault mkIf mkMerge;
   inherit (lib.options) mkEnableOption mkOption;
+  inherit (lib.strings) hasPrefix;
   inherit (lib.types)
     bool
     listOf
@@ -282,6 +284,10 @@ in
           ExecStart = "${stashMaintenance}/bin/stash-maintenance";
         };
       };
+
+      theonecfg.storage.persistence.paths.stash.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+      );
     }
 
     (mkIf config.theonecfg.services.caddy.enable {
