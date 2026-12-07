@@ -9,7 +9,6 @@
   imports = [
     ./disko.nix
     ./hardware.nix
-    ./impermanence.nix
 
     theonecfg.nixosHardware.framework-11th-gen-intel
   ];
@@ -33,6 +32,8 @@
 
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
+
+    theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
     theonecfg.storage.zfs-root.rollback.enable = true;
