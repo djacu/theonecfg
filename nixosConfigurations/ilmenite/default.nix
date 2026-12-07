@@ -10,7 +10,6 @@
     ./disko.nix
     ./greeter.nix
     ./hardware.nix
-    ./impermanence.nix
 
     theonecfg.nixosHardware.framework-intel-core-ultra-series3
   ];
@@ -86,6 +85,8 @@
     theonecfg.desktops.niri.enable = true;
 
     theonecfg.power.suspend-then-hibernate.enable = true;
+
+    theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
     theonecfg.storage.zfs-root.rollback.enable = true;
