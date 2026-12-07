@@ -5,13 +5,22 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     ;
 
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -89,5 +98,9 @@ in
     systemd.services.loki.unitConfig.RequiresMountsFor = [
       cfg.dataDir
     ];
+
+    theonecfg.storage.persistence.paths.loki.directories = mkDefault (
+      filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+    );
   };
 }
