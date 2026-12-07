@@ -7,6 +7,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkForce
     mkIf
     ;
@@ -85,6 +86,10 @@ in
         panel_vertical_position = 0.78;
       };
     };
+
+    theonecfg.storage.persistence.paths.noctalia-greeter.directories = mkDefault [
+      "/var/lib/noctalia-greeter"
+    ];
 
     # "login" is the service behind the greeter (greetd substacks it), the
     # text console and Noctalia's lock screen. The lock screen drives the
