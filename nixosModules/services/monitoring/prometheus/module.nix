@@ -6,6 +6,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -65,6 +66,8 @@ in
             (scrapeJob "prometheus" "127.0.0.1:${toString cfg.port}")
           ];
       };
+
+      theonecfg.storage.persistence.paths.prometheus.directories = mkDefault [ "/var/lib/prometheus2" ];
     }
 
     (mkIf config.theonecfg.services.caddy.enable {
