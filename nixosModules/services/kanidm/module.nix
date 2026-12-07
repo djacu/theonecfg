@@ -8,6 +8,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -141,6 +142,8 @@ in
           fi
         '';
       };
+
+      theonecfg.storage.persistence.paths.kanidm.directories = mkDefault [ "/var/lib/kanidm" ];
     }
 
     (mkIf config.theonecfg.services.caddy.enable {
