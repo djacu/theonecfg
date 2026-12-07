@@ -19,7 +19,6 @@ in
   imports = [
     ./disko.nix
     ./hardware.nix
-    ./impermanence.nix
   ];
   config = {
     system.stateVersion = "24.05";
@@ -94,6 +93,8 @@ in
 
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.server.enable = true;
+
+    theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
     theonecfg.storage.zfs-root.rollback.enable = true;
