@@ -7,6 +7,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     ;
 
@@ -103,5 +104,7 @@ in
       owner = "caddy";
       group = "caddy";
     };
+
+    theonecfg.storage.persistence.paths.caddy.directories = mkDefault [ "/var/lib/caddy" ];
   };
 }
