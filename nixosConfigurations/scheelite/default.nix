@@ -191,7 +191,10 @@ in
           # global: on 2026-12-05 these matched files only in the whisparr
           # category, none larger than 127 MB. Renamed promo clips
           # (<CODE>-EP.mp4 and the like) are left out on purpose, since a
-          # suffix pattern could match real files.
+          # suffix pattern could match real files. The same packs carry
+          # Android installers and internet shortcuts to ad sites: on
+          # 2026-12-06 *.apk and *.url matched 1819 files, all in the
+          # whisparr category, none larger than 9 MB.
           excluded_file_names_enabled = true;
           excluded_file_names = lib.concatStringsSep "\n" [
             "2048"
@@ -213,6 +216,8 @@ in
             "樂搜十大排行.*"
             "約会.*"
             "遊戲大戰.*"
+            "*.apk"
+            "*.url"
           ];
         };
       };
