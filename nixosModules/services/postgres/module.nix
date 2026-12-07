@@ -6,13 +6,22 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     ;
 
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -187,10 +196,9 @@ in
       default = "/var/lib/postgres-instances";
       description = ''
         Parent directory under which each instance's data lives at
-        ''${instancesDir}/<instance-name>. The default matches the
-        /var/lib pattern; on hosts where this path must survive a root
-        rollback (impermanence), override to a persisted location such
-        as /persist/postgres.
+        ''${instancesDir}/<instance-name>. Under /var/lib/ it is named in
+        theonecfg.storage.persistence.paths, so that a host whose root
+        is emptied at boot keeps it.
       '';
     };
     instances = mkOption {
@@ -216,5 +224,9 @@ in
       # config.ids keeps the module robust if upstream ever renumbers.
       "d ${cfg.instancesDir}/${name} 0700 ${toString config.ids.uids.postgres} ${toString config.ids.gids.postgres} - -"
     ) cfg.instances;
+
+    theonecfg.storage.persistence.paths.postgres.directories = mkDefault (
+      [ "/var/lib/nixos-containers" ] ++ filter (hasPrefix "/var/lib/") [ cfg.instancesDir ]
+    );
   };
 }
