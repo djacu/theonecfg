@@ -6,6 +6,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     ;
 
@@ -225,5 +226,7 @@ in
     # _secret-referenced file into the recyclarr service's credential
     # directory at runtime. systemd LoadCredential runs as root, so it can
     # read sops-managed files regardless of their permissions.
+
+    theonecfg.storage.persistence.paths.recyclarr.directories = mkDefault [ "/var/lib/recyclarr" ];
   };
 }
