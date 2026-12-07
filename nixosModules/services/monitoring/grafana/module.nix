@@ -8,6 +8,7 @@ let
 
   inherit (lib.modules)
     mkAfter
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -121,6 +122,8 @@ in
       systemd.services.grafana.serviceConfig.ExecStartPre = mkAfter [
         "${resetAdminPasswordApp}/bin/grafana-reset-admin-password"
       ];
+
+      theonecfg.storage.persistence.paths.grafana.directories = mkDefault [ "/var/lib/grafana" ];
     }
 
     (mkIf kanidmCfg.enable {
