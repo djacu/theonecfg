@@ -8,7 +8,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -16,6 +21,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -232,6 +241,10 @@ in
         ];
         owner = "sonarr-anime";
       };
+
+      theonecfg.storage.persistence.paths.sonarr-anime.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+      );
     }
 
     (mkIf (cfg.rootFolders != [ ]) (
