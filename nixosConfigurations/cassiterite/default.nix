@@ -7,7 +7,6 @@
   imports = [
     ./disko.nix
     ./hardware.nix
-    ./impermanence.nix
 
     theonecfg.nixosHardware.lenovo-thinkpad-t480
   ];
@@ -31,6 +30,8 @@
 
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
+
+    theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
     theonecfg.storage.zfs-root.rollback.enable = true;
