@@ -6,6 +6,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     ;
 
@@ -27,6 +28,8 @@ in
       wayland.enable = true;
     };
     services.desktopManager.plasma6.enable = true;
+
+    theonecfg.storage.persistence.paths.sddm.directories = mkDefault [ "/var/lib/sddm" ];
 
     # The lock screen runs the password check and the fingerprint check as
     # two separate helpers, each with its own PAM service: "kde" behind the
