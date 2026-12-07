@@ -48,10 +48,10 @@ in
         mediaDir = cfg.mediaDir;
       };
 
-      # Pinchflat uses DynamicUser; StateDirectory creates /var/lib/pinchflat
-      # automatically. On hosts that roll back root state (impermanence),
-      # the host's impermanence config must list /var/lib/pinchflat among
-      # the persisted directories — see nixosConfigurations/<host>/impermanence.nix.
+      # This module names no state in theonecfg.storage.persistence.paths
+      # yet. nixpkgs refuses the Pinchflat package as insecure, so the module
+      # cannot be evaluated; where the service keeps its state is settled
+      # when it is turned on again.
 
       systemd.tmpfiles.rules = [
         "d ${cfg.mediaDir} 0775 root root - -"
