@@ -7,7 +7,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -15,6 +20,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -231,6 +240,10 @@ in
       };
 
       sops.secrets."jellyfin/admin-password".owner = "jellyfin";
+
+      theonecfg.storage.persistence.paths.jellyfin.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+      );
     }
 
     # Run-once admin user bootstrap via /Startup/* endpoints. Idempotent.
