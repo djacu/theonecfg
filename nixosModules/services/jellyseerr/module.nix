@@ -101,7 +101,7 @@ in
   config = mkIf cfg.enable (mkMerge [
     {
       # Renamed to Seerr in NixOS 26.05; the option still works under either
-      # name via a renamed-option module shim. State dir is /var/lib/seerr.
+      # name via a renamed-option module shim.
       services.seerr = {
         enable = true;
         port = cfg.port;
@@ -110,9 +110,8 @@ in
       # Upstream services.seerr uses DynamicUser=true and still names its
       # state directory jellyseerr, so the state is in
       # /var/lib/private/jellyseerr and /var/lib/jellyseerr is a symlink to
-      # it. On hosts that roll back root state (impermanence), the host's
-      # impermanence config must list /var/lib/private/jellyseerr among the
-      # persisted directories.
+      # it. theonecfg.storage.persistence keeps /var/lib/private whole, so
+      # this module names nothing there.
     }
 
     # Bootstrap one-shot. Logs into Seerr via Jellyfin (creating the Seerr
