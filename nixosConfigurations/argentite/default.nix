@@ -8,7 +8,6 @@
   imports = [
     ./disko.nix
     ./hardware.nix
-    ./impermanence.nix
   ];
   config = {
     system.stateVersion = "25.05";
@@ -32,6 +31,8 @@
     theonecfg.hardware.nvidia-1080ti.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
+
+    theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
     theonecfg.storage.zfs-root.rollback.enable = true;
