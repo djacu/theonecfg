@@ -5,8 +5,10 @@
   ...
 }:
 let
-  inherit (lib.modules) mkIf mkMerge;
+  inherit (lib.lists) filter;
+  inherit (lib.modules) mkDefault mkIf mkMerge;
   inherit (lib.options) mkEnableOption mkOption;
+  inherit (lib.strings) hasPrefix;
   inherit (lib.types)
     bool
     enum
@@ -274,6 +276,10 @@ in
           RestartSec = "5s";
         };
       };
+
+      theonecfg.storage.persistence.paths.stasharr.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+      );
     }
 
     (mkIf bootstrapServiceWanted {
