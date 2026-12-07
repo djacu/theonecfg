@@ -7,7 +7,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -15,6 +20,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -175,6 +184,13 @@ in
         cfg.profileDir
         cfg.downloadsDir
       ];
+
+      theonecfg.storage.persistence.paths.qbittorrent.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [
+          cfg.profileDir
+          cfg.downloadsDir
+        ]
+      );
     }
 
     # Push runtime preferences + categories via REST API after qBittorrent is up.
