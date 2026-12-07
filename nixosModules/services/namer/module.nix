@@ -6,7 +6,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -14,6 +19,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -329,6 +338,13 @@ in
           cfg.dataDir
         ];
       };
+
+      theonecfg.storage.persistence.paths.namer.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [
+          cfg.dataDir
+          cfg.scratchDir
+        ]
+      );
     }
 
     (mkIf config.theonecfg.services.caddy.enable {
