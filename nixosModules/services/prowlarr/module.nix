@@ -7,7 +7,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -15,6 +20,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -337,6 +346,10 @@ in
         ];
         owner = "prowlarr";
       };
+
+      theonecfg.storage.persistence.paths.prowlarr.directories = mkDefault (
+        filter (hasPrefix "/var/lib/") [ cfg.dataDir ]
+      );
     }
 
     # Tag reconciliation runs first; indexers + applications wait for it
