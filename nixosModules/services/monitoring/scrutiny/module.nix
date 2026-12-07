@@ -6,6 +6,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -49,6 +50,10 @@ in
           web.listen.port = cfg.port;
         };
       };
+
+      # Scrutiny runs as a dynamic user, so its own state is under
+      # /var/lib/private. The InfluxDB it brings is not.
+      theonecfg.storage.persistence.paths.influxdb.directories = mkDefault [ "/var/lib/influxdb2" ];
     }
 
     (mkIf config.theonecfg.services.caddy.enable {
