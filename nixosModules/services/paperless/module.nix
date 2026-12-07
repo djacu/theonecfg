@@ -5,7 +5,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -13,6 +18,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -87,6 +96,15 @@ in
       # via systemd.tmpfiles.settings, and sets
       # `unitConfig.RequiresMountsFor = defaultServiceConfig.ReadWritePaths`
       # on the paperless-scheduler leader. Nothing to add.
+
+      theonecfg.storage.persistence.paths.paperless.directories = mkDefault (
+        [ "/var/lib/redis-paperless" ]
+        ++ filter (hasPrefix "/var/lib/") [
+          cfg.dataDir
+          cfg.mediaDir
+          cfg.consumptionDir
+        ]
+      );
     }
 
     (mkIf config.theonecfg.services.kanidm.enable {
