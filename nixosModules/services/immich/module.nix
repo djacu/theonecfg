@@ -5,7 +5,12 @@
 }:
 let
 
+  inherit (lib.lists)
+    filter
+    ;
+
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -13,6 +18,10 @@ let
   inherit (lib.options)
     mkEnableOption
     mkOption
+    ;
+
+  inherit (lib.strings)
+    hasPrefix
     ;
 
   inherit (lib.types)
@@ -84,6 +93,14 @@ in
       systemd.services.immich-machine-learning.unitConfig.RequiresMountsFor = [
         cfg.mediaLocation
       ];
+
+      theonecfg.storage.persistence.paths.immich.directories = mkDefault (
+        [
+          "/var/lib/immich"
+          "/var/lib/redis-immich"
+        ]
+        ++ filter (hasPrefix "/var/lib/") [ cfg.mediaLocation ]
+      );
     }
 
     (mkIf config.theonecfg.services.kanidm.enable {
