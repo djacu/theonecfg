@@ -159,7 +159,7 @@ Expected:
 
 ## Related
 
-- `nixosModules/storage/persistence/module.nix` — `theonecfg.storage.persistence` makes the persist list of a host that turns it on, from its defaults and from what each enabled module names in `paths`. malachite and cassiterite still have their list in `nixosConfigurations/<host>/impermanence.nix` until they move to the module.
+- `nixosModules/storage/persistence/module.nix` — `theonecfg.storage.persistence` makes the persist list of a host that turns it on, from its defaults and from what each enabled module names in `paths`.
 - `nixosModules/storage/zfs-root/module.nix` — `boot.initrd.systemd.services.rollback-root` lives here.
 - `nixosConfigurations/<host>/default.nix` — turns the rollback on with `theonecfg.storage.zfs-root.rollback.enable` and names the pool in `rollback.pool`.
 - impermanence's `mount-file` script source: `nix-community/impermanence` on GitHub (look for `mount-file.bash`).
