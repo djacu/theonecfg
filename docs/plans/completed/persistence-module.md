@@ -1,6 +1,6 @@
 # Plan: a persistence module, and modules that name their own state
 
-**Status:** draft, not stamped. One review pass was run on 2026-12-06; its findings were checked and the text was rewritten after it. Nothing is implemented.
+**Status:** Built and merged to `main` on 2026-12-07, as `3e789e2` to `dc15268`. ilmenite, argentite and scheelite were rolled out that day and passed every check under "Rollout". On ilmenite that included the logrotate run, and on scheelite the Prowlarr mount inside the mounted `/var/lib/private` and that directory's mode 700. malachite and cassiterite are put off: their commits are on the branch `djacu/persistence-module`, and they keep their `impermanence.nix` until they are rolled out. The listing of each host's root one to two weeks later is tracked in issue #89. The text below is the design as `review-gate` stamped it on 2026-12-06, before the work; only this status line was changed afterwards. The work differs from it in two places: the comment changes in the jellyseerr and pinchflat modules each got a commit of their own, and the investigation and this design were committed right after ilmenite's commit.
 
 **Type:** design
 
