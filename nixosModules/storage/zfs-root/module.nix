@@ -148,6 +148,10 @@ in
         before = [ "sysroot.mount" ];
         unitConfig.DefaultDependencies = "no";
         serviceConfig.Type = "oneshot";
+        # Counts as started once it has run, so a second start of initrd.target
+        # in the same boot, as when emergency mode is left, does not roll back
+        # again.
+        serviceConfig.RemainAfterExit = true;
         path = [ config.boot.zfs.package ];
         script = ''
           zfs rollback -r ${cfg.rollback.dataset}@${cfg.rollback.snapshot} && echo "rollback of ${cfg.rollback.pool} complete"
