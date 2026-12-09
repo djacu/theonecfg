@@ -42,12 +42,4 @@ inputs: {
     };
   };
 
-  nixosHardware = {
-    inherit (inputs.nixos-hardware.nixosModules)
-      framework-11th-gen-intel
-      framework-intel-core-ultra-series3
-      lenovo-thinkpad-t480
-      ;
-  };
-
 }
