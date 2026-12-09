@@ -81,7 +81,6 @@ in
           PAPERLESS_DBNAME = "paperless";
           PAPERLESS_DBUSER = "paperless";
           PAPERLESS_OCR_LANGUAGE = "eng";
-          PAPERLESS_TIME_ZONE = "America/Los_Angeles";
         };
       };
 
