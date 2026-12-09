@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-02
 
-**Status:** survey complete. As of 2026-12-08: P1, P4, P5 and P6 are done and merged, with their designs in `docs/plans/completed/` (`zfs-root-module.md`, `framework-13-pro-module.md`, `power-and-hibernation-modules.md`). P2 and P3 are built and merged as `theonecfg.storage.persistence`, with the design in the same directory (`persistence-module.md`). All five hosts' configurations use the module. ilmenite, argentite and scheelite run it; malachite and cassiterite have not been rebuilt since and are rolled out as issue #89 describes. The scheelite persistence gap is closed (`docs/runbooks/persist-scheelite-service-state.md`). P7, P8, P9 and P10 are open.
+**Status:** survey complete. As of 2026-12-08: P1, P4, P5 and P6 are done and merged, with their designs in `docs/plans/completed/` (`zfs-root-module.md`, `framework-13-pro-module.md`, `power-and-hibernation-modules.md`). P2 and P3 are built and merged as `theonecfg.storage.persistence`, with the design in the same directory (`persistence-module.md`). All five hosts' configurations use the module. ilmenite, argentite and scheelite run it; malachite and cassiterite have not been rebuilt since and are rolled out as issue #89 describes. The scheelite persistence gap is closed (`docs/runbooks/persist-scheelite-service-state.md`). On 2026-12-09 the nixos-hardware flake input was replaced by copies of the files three hosts used, each behind a flag under `theonecfg.nixos-hardware`; the GPU settings that P4 left in `ilmenite/default.nix` and the three laptops' `hardware.nix` files went into `theonecfg.hardware.framework-13-pro`, `framework-13-11th-gen` and `thinkpad-t480`. P7, P8, P9 and P10 are open.
 
 ## For the reader
 

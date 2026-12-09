@@ -1,6 +1,6 @@
 # Plan: a hardware module for the Framework Laptop 13 Pro
 
-**Status:** Completed 2026-12-02; merged to `main` as `45638a9` and `e85a48f`. The text is not stamped. The module's `acPowerProfile` and `usbHubWake` flags came later, with `docs/plans/completed/power-and-hibernation-modules.md`.
+**Status:** Completed 2026-12-02; merged to `main` as `45638a9` and `e85a48f`. The text is not stamped. The module's `acPowerProfile` and `usbHubWake` flags came later, with `docs/plans/completed/power-and-hibernation-modules.md`. The two GPU settings moved into the module on 2026-12-09, when the nixos-hardware files were copied into this repository and their options became declared on every host.
 
 **Type:** design
 
