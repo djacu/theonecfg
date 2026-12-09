@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  theonecfg,
   ...
 }:
 {
@@ -10,8 +9,6 @@
     ./disko.nix
     ./greeter.nix
     ./hardware.nix
-
-    theonecfg.nixosHardware.framework-intel-core-ultra-series3
   ];
   config = {
     system.stateVersion = "26.05";
@@ -45,11 +42,7 @@
 
     # Panther Lake is xe-only. nixos-hardware's shared Intel GPU module
     # still defaults to i915 in the initrd and installs both VAAPI
-    # drivers; the Lunar Lake module makes the same two overrides. These are
-    # here and not in theonecfg.hardware.framework-13-pro because
-    # nixos-hardware declares the options and is imported host by host, so
-    # a module loaded on every host cannot set them. Replacing nixos-hardware
-    # is the way to move them there.
+    # drivers; its Lunar Lake module makes the same two overrides.
     hardware.intelgpu.driver = "xe";
     hardware.intelgpu.vaapiDriver = "intel-media-driver";
 
@@ -79,6 +72,7 @@
     theonecfg.hardware.framework-13-pro.acPowerProfile.enable = true;
     theonecfg.hardware.framework-13-pro.usbHubWake.enable = true;
     theonecfg.hardware.level1techs-usbc-dp14-kvm.enable = true;
+    theonecfg.nixos-hardware.framework-13-inch-intel-core-ultra-series3.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
     theonecfg.desktops.plasma.enable = false;
