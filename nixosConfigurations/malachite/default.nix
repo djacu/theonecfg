@@ -2,15 +2,12 @@
   config,
   lib,
   pkgs,
-  theonecfg,
   ...
 }:
 {
   imports = [
     ./disko.nix
     ./hardware.nix
-
-    theonecfg.nixosHardware.framework-11th-gen-intel
   ];
   config = {
     system.stateVersion = "24.05";
@@ -30,6 +27,7 @@
     users.mutableUsers = false;
     users.users.root.initialHashedPassword = "$6$efX.JpKjAey2jrYG$kOt..AuFrPPIVTDncVj7vNkIo4MR/9mYG2SaDV2xpSNDEmk8DRxVNmuMI6hcW.CmD6ZDqdIKCj2MAyHnIdrkl/";
 
+    theonecfg.nixos-hardware.framework-13-inch-11th-gen-intel.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
 
