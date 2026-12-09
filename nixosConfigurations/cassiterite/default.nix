@@ -1,14 +1,11 @@
 {
   pkgs,
-  theonecfg,
   ...
 }:
 {
   imports = [
     ./disko.nix
     ./hardware.nix
-
-    theonecfg.nixosHardware.lenovo-thinkpad-t480
   ];
   config = {
     system.stateVersion = "24.05";
@@ -28,6 +25,7 @@
     users.mutableUsers = false;
     users.users.root.initialHashedPassword = "$6$efX.JpKjAey2jrYG$kOt..AuFrPPIVTDncVj7vNkIo4MR/9mYG2SaDV2xpSNDEmk8DRxVNmuMI6hcW.CmD6ZDqdIKCj2MAyHnIdrkl/";
 
+    theonecfg.nixos-hardware.lenovo-thinkpad-t480.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
 
