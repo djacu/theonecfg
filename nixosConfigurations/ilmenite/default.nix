@@ -8,7 +8,6 @@
   imports = [
     ./disko.nix
     ./greeter.nix
-    ./hardware.nix
   ];
   config = {
     system.stateVersion = "26.05";
@@ -40,12 +39,6 @@
 
     hardware.bluetooth.enable = true;
 
-    # Panther Lake is xe-only. nixos-hardware's shared Intel GPU module
-    # still defaults to i915 in the initrd and installs both VAAPI
-    # drivers; its Lunar Lake module makes the same two overrides.
-    hardware.intelgpu.driver = "xe";
-    hardware.intelgpu.vaapiDriver = "intel-media-driver";
-
     networking.hostId = lib.substring 0 8 (builtins.hashString "sha256" config.networking.hostName);
 
     # Temporary, for https://github.com/djacu/theonecfg/issues/72. The
@@ -72,7 +65,6 @@
     theonecfg.hardware.framework-13-pro.acPowerProfile.enable = true;
     theonecfg.hardware.framework-13-pro.usbHubWake.enable = true;
     theonecfg.hardware.level1techs-usbc-dp14-kvm.enable = true;
-    theonecfg.nixos-hardware.framework-13-inch-intel-core-ultra-series3.enable = true;
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
     theonecfg.desktops.plasma.enable = false;
