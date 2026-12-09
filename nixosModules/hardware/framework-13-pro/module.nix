@@ -1,6 +1,7 @@
-# Workarounds for the Framework Laptop 13 Pro with an Intel Core Ultra
-# Series 3 processor. The "verification test" numbers in the comments are
-# the tests in docs/investigations/ilmenite-hibernation-verification.md.
+# Hardware settings and workarounds for the Framework Laptop 13 Pro with an
+# Intel Core Ultra Series 3 processor. The "verification test" numbers in the
+# comments are the tests in
+# docs/investigations/ilmenite-hibernation-verification.md.
 {
   config,
   lib,
@@ -10,6 +11,7 @@
 let
 
   inherit (lib.modules)
+    mkDefault
     mkIf
     mkMerge
     ;
@@ -23,7 +25,7 @@ let
 in
 {
   options.theonecfg.hardware.framework-13-pro = {
-    enable = mkEnableOption "workarounds for the Framework Laptop 13 Pro (Intel Core Ultra Series 3)";
+    enable = mkEnableOption "hardware settings and workarounds for the Framework Laptop 13 Pro (Intel Core Ultra Series 3)";
 
     bluetoothSleepUnload.enable = mkEnableOption "unloading the Bluetooth driver around sleep" // {
       default = true;
@@ -45,6 +47,29 @@ in
   };
 
   config = mkIf cfg.enable (mkMerge [
+
+    {
+      theonecfg.nixos-hardware.framework-13-inch-intel-core-ultra-series3.enable = true;
+
+      # Panther Lake is xe-only. The shared Intel GPU module defaults to i915
+      # in the initrd and installs both VAAPI drivers; nixos-hardware's Lunar
+      # Lake module makes the same two overrides.
+      hardware.intelgpu.driver = "xe";
+      hardware.intelgpu.vaapiDriver = "intel-media-driver";
+
+      # What nixos-generate-config writes for this laptop. The last line stands
+      # for its import of nixpkgs' not-detected.nix, which sets only that.
+      boot.initrd.availableKernelModules = [
+        "xhci_pci"
+        "thunderbolt"
+        "nvme"
+        "uas"
+        "sd_mod"
+      ];
+      boot.kernelModules = [ "kvm-intel" ];
+      hardware.cpu.intel.npu.enable = true;
+      hardware.enableRedistributableFirmware = mkDefault true;
+    }
 
     (mkIf cfg.bluetoothSleepUnload.enable {
       # Intel Bluetooth over PCIe (btintel_pcie) intermittently refuses to enter
