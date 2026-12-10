@@ -329,7 +329,7 @@ in
         services = servicesYaml ++ cfg.extraServices;
         widgets = infoWidgets ++ cfg.extraWidgets;
         settings = {
-          title = "scheelite";
+          title = config.networking.hostName;
         };
       };
 
