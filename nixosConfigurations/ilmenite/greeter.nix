@@ -26,9 +26,12 @@ in
     scales = "${samsung}:1; ${dellMain}:1.5; ${dellPortrait}:1.5; ${laptop}:1.7;";
   };
 
-  # Each monitor's own wallpaper, as in the Noctalia home module. A key that
-  # is not a connector name needs the patch in overlays/fixes/noctalia-greeter.
-  # The laptop panel gets the default wallpaper, set in the niri module.
+  # The wallpapers of the home configuration. The laptop panel's is the
+  # default, which a monitor with no entry of its own also gets.
+  services.displayManager.noctalia-greeter.settings.appearance.wallpaper.path =
+    "${wallpapers}/wallpaper-2880x1920.svg";
+  # A key that is not a connector name needs the patch in
+  # overlays/fixes/noctalia-greeter.
   services.displayManager.noctalia-greeter.settings.appearance.wallpapers = {
     ${samsung}.path = "${wallpapers}/wallpaper-7680x2160.svg";
     ${dellMain}.path = "${wallpapers}/wallpaper-3840x2160.svg";

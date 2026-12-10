@@ -73,15 +73,15 @@ in
       enable = true;
       cursorTheme.package = pkgs.adwaita-icon-theme;
       # The shell's look, set in the Noctalia home module: the same built-in
-      # palette, which the greeter always uses dark, and the laptop's
-      # wallpaper, which a monitor with no entry of its own also gets.
+      # palette, which the greeter always uses dark. A host sets its
+      # wallpapers itself.
       settings.appearance = {
         scheme = "Nord";
-        wallpaper.path = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg/wallpaper-2880x1920.svg";
-        # The wallpapers have the NixOS logo at the centre, where the greeter
-        # draws its login panel by default. Put the panel between that logo
-        # and the Noctalia logo at the bottom. The laptop panel is the tight
-        # one: there the clock above the panel has to clear the NixOS logo.
+        # The theonecfg-wallpapers files have the NixOS logo at the centre,
+        # where the greeter draws its login panel by default. Put the panel
+        # between that logo and the Noctalia logo at the bottom. A 2880x1920
+        # laptop panel is the tight one: there the clock above the panel has
+        # to clear the NixOS logo.
         # Needs the patch in overlays/fixes/noctalia-greeter.
         panel_vertical_position = 0.78;
       };
