@@ -1,3 +1,9 @@
+{ pkgs, ... }:
+let
+
+  wallpapers = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg";
+
+in
 {
 
   home.stateVersion = "26.05";
@@ -13,6 +19,22 @@
   theonecfg.programs.luciole.enable = true;
 
   theonecfg.programs.claude.reviewGate.enable = true;
+
+  # Noctalia draws an SVG once, at the size it declares, so each file is
+  # made for one screen's pixels. A wallpaper picked in Noctalia's panel
+  # goes to settings.toml and wins over these.
+  programs.noctalia.settings.wallpaper = {
+    # eDP-1, and any screen without a file of its own: once any path is
+    # set, Noctalia drops its bundled wallpaper, so those would get none.
+    default.path = "${wallpapers}/wallpaper-2880x1920.svg";
+    # Keyed by serial (patched in overlays/fixes/noctalia) so each file
+    # follows its monitor across ports, docks and the KVM.
+    monitors = {
+      HNTY301614.path = "${wallpapers}/wallpaper-7680x2160.svg"; # Samsung Odyssey G95NC
+      "4K8X788B12UL".path = "${wallpapers}/wallpaper-3840x2160.svg"; # Dell U2718Q, main
+      "4K8X788B1UUL".path = "${wallpapers}/wallpaper-2160x3840.svg"; # Dell U2718Q, portrait
+    };
+  };
 
   # Per-monitor settings. Monitors are matched by manufacturer, model and
   # serial, so the external ones follow the monitor across ports; the laptop

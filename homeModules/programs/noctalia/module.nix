@@ -20,8 +20,6 @@ let
 
   niriEnabled = config.wayland.windowManager.niri.enable;
 
-  wallpapers = "${pkgs.theonecfg-wallpapers}/share/backgrounds/theonecfg";
-
   # Noctalia runs an idle command once per idle period, so wait here until
   # the laptop is on battery. systemd-ac-power exits 0 on AC.
   batterySleep = pkgs.writeShellScript "noctalia-battery-sleep" ''
@@ -110,9 +108,6 @@ in
       gtk.enable = mkEnableOption "Noctalia's colours in GTK 3 and GTK 4 apps" // {
         default = true;
       };
-    };
-    wallpaper.enable = mkEnableOption "the Nord NixOS wallpaper" // {
-      default = true;
     };
   };
 
@@ -517,24 +512,6 @@ in
         };
         gtk3.extraCss = ''@import url("noctalia.css");'';
         gtk4.extraCss = ''@import url("noctalia.css");'';
-      };
-    })
-
-    # Noctalia draws an SVG once, at the size it declares, so each file is
-    # made for one screen's pixels. A wallpaper picked in Noctalia's panel
-    # goes to settings.toml and wins over these.
-    (mkIf cfg.wallpaper.enable {
-      programs.noctalia.settings.wallpaper = {
-        # eDP-1, and any screen without a file of its own: once any path is
-        # set, Noctalia drops its bundled wallpaper, so those would get none.
-        default.path = "${wallpapers}/wallpaper-2880x1920.svg";
-        # Keyed by serial (patched in overlays/fixes/noctalia) so each file
-        # follows its monitor across ports, docks and the KVM.
-        monitors = {
-          HNTY301614.path = "${wallpapers}/wallpaper-7680x2160.svg"; # Samsung Odyssey G95NC
-          "4K8X788B12UL".path = "${wallpapers}/wallpaper-3840x2160.svg"; # Dell U2718Q, main
-          "4K8X788B1UUL".path = "${wallpapers}/wallpaper-2160x3840.svg"; # Dell U2718Q, portrait
-        };
       };
     })
 
