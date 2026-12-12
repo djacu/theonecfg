@@ -26,5 +26,7 @@ in
     theonecfg.users.djacu.programs.gpg.sshIntegration.enable = true;
     theonecfg.users.djacu.programs.nix.enable = true;
 
+    theonecfg.services.dbus-reload.enable = true;
+
   };
 }
