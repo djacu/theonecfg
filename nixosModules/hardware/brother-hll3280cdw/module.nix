@@ -29,5 +29,10 @@ in
     ];
     # services.printing.logLevel = "debug";
 
+    # CUPS' web interface checks the login again on every admin page. With
+    # pam_fprintd first, each check waits up to 30 s for a finger before
+    # it tries the typed password.
+    security.pam.services.cups.fprintAuth = false;
+
   };
 }
