@@ -53,9 +53,7 @@ in
               "browser.newtabpage.activity-stream.feeds.section.topstories" = false; # Disable top stories
               "browser.newtabpage.activity-stream.feeds.system.topstories" = false; # Disable top stories
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
-              "media.eme.enable" = true; # Enable DRM
-              "media.gmp-widevinecdm.enable" = true; # Enable DRM
-              "media.gmp-widevinecdm.visible" = true; # Enable DRM
+              "media.eme.enabled" = true; # Enable DRM
               "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
               "sidebar.verticalTabs" = true; # Vertical tabs
               "signon.autofillForms" = false; # Disable built-in form-filling
