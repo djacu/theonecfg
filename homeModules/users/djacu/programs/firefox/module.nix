@@ -49,6 +49,7 @@ in
 
             settings = {
               "browser.bookmarks.showMobileBookmarks" = true; # Mobile bookmarks
+              "browser.contextual-password-manager.enabled" = false; # No passwords tool in the sidebar
               "browser.download.useDownloadDir" = false; # Ask for download location
               "browser.newtabpage.activity-stream.feeds.section.topstories" = false; # Disable top stories
               "browser.newtabpage.activity-stream.feeds.system.topstories" = false; # Disable top stories
