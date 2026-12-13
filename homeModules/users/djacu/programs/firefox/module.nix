@@ -43,7 +43,6 @@ in
                   sponsorblock
                   to-google-translate
                   translate-web-pages
-                  tree-style-tab
                   ublock-origin
                 ]
                 ++ (lib.optional cfgFirefox.tridactyl.enable tridactyl)
@@ -63,6 +62,7 @@ in
               "media.gmp-widevinecdm.enable" = true; # Enable DRM
               "media.gmp-widevinecdm.visible" = true; # Enable DRM
               "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
+              "sidebar.verticalTabs" = true; # Vertical tabs
               "signon.autofillForms" = false; # Disable built-in form-filling
               "signon.rememberSignons" = false; # Disable built-in password manager
               "ui.systemUsesDarkTheme" = true; # Dark mode
