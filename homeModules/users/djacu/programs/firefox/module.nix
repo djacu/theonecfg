@@ -39,7 +39,6 @@ in
                   # bypass-paywalls-clean # TODO: find a replacement
                   consent-o-matic
                   darkreader
-                  privacy-badger
                   simple-translate
                   sponsorblock
                   to-google-translate
@@ -63,6 +62,7 @@ in
               "media.eme.enable" = true; # Enable DRM
               "media.gmp-widevinecdm.enable" = true; # Enable DRM
               "media.gmp-widevinecdm.visible" = true; # Enable DRM
+              "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
               "signon.autofillForms" = false; # Disable built-in form-filling
               "signon.rememberSignons" = false; # Disable built-in password manager
               "ui.systemUsesDarkTheme" = true; # Dark mode
