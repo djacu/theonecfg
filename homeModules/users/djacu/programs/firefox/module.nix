@@ -108,6 +108,10 @@ in
             # turned off with it.
             DisableProfileImport = true;
 
+            # Firefox does not ask to be the default browser, at startup or in
+            # its messages. It is made the default below.
+            DontCheckDefaultBrowser = true;
+
             # No "Mozilla Firefox" folder of four bookmarks in a new profile.
             # A profile that already ran keeps the ones it has.
             NoDefaultBookmarks = true;
