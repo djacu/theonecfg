@@ -27,6 +27,13 @@ in
             nativeMessagingHosts = (lib.optional cfgFirefox.tridactyl.enable pkgs.tridactyl-native);
           };
 
+          policies = {
+            # Removes the "Import bookmarks" button from the bookmarks toolbar
+            # and keeps a new profile from getting it. The import wizard is
+            # turned off with it.
+            DisableProfileImport = true;
+          };
+
           profiles.personal = {
             id = 0;
             name = "Personal";
