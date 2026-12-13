@@ -27,6 +27,9 @@ let
     )
     + "-browser-action";
 
+  # Where Home Manager links the add-ons of the profile.
+  addonsDir = "${config.home.homeDirectory}/${config.programs.firefox.profilesPath}/${config.programs.firefox.profiles.personal.path}/extensions";
+
   toolbarButtons = map buttonId toolbarAddons;
   allButtons = map buttonId config.programs.firefox.profiles.personal.extensions.packages;
 
@@ -111,6 +114,11 @@ in
             # Firefox does not ask to be the default browser, at startup or in
             # its messages. It is made the default below.
             DontCheckDefaultBrowser = true;
+
+            # Add-on versions come from the pinned NUR alone. With Firefox's
+            # own updater on, an add-on moved to its newest release and went
+            # back to the pinned one at the next switch.
+            ExtensionUpdate = false;
 
             # No "Mozilla Firefox" folder of four bookmarks in a new profile.
             # A profile that already ran keeps the ones it has.
@@ -245,6 +253,22 @@ in
             search.force = true;
           };
         };
+      }
+
+      # Firefox reads an add-on in the profile again only when the path or
+      # the time stamp of its file changes. Home Manager links each add-on
+      # into the Nix store, where every file has the same time stamp, so a
+      # newer version behind the same link went unnoticed. A copy gets a new
+      # time stamp. Home Manager leaves a copy alone while it is identical
+      # to the pinned file, and puts its link back when it is not.
+      {
+        home.activation.firefoxAddonCopies = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          for addon in ${lib.escapeShellArg addonsDir}/*.xpi; do
+            if [ -L "$addon" ]; then
+              run ${pkgs.coreutils}/bin/cp --remove-destination "$(${pkgs.coreutils}/bin/readlink -f "$addon")" "$addon"
+            fi
+          done
+        '';
       }
 
       # Open links and HTML files in Firefox. xdg-mime edits
