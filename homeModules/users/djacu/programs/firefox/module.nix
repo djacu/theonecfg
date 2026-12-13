@@ -73,6 +73,7 @@ in
               "extensions.formautofill.creditCards.enabled" = false; # Disable built-in card saving
               "media.eme.enabled" = true; # Enable DRM
               "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
+              "sidebar.main.tools" = "tridactyl.vim@cmcaine.co.uk,{446900e4-71c2-419f-a6a7-df9c091e268b}"; # Sidebar launcher: Tridactyl and Bitwarden only
               "sidebar.verticalTabs" = true; # Vertical tabs
               "signon.autofillForms" = false; # Disable built-in form-filling
               "signon.rememberSignons" = false; # Disable built-in password manager
