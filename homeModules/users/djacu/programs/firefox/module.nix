@@ -36,6 +36,19 @@ in
             # No "Mozilla Firefox" folder of four bookmarks in a new profile.
             # A profile that already ran keeps the ones it has.
             NoDefaultBookmarks = true;
+
+            # Only the add-ons of the profile below may be installed. At
+            # startup Firefox removes every other add-on from the profile,
+            # also a copy it downloaded itself of one that is no longer
+            # listed, and it refuses an add-on installed by hand.
+            ExtensionSettings = {
+              "*".installation_mode = "blocked";
+            }
+            // lib.listToAttrs (
+              map (
+                addon: lib.nameValuePair addon.addonId { installation_mode = "allowed"; }
+              ) config.programs.firefox.profiles.personal.extensions.packages
+            );
           };
 
           profiles.personal = {
