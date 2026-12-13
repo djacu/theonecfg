@@ -37,6 +37,7 @@ in
                 [
                   bitwarden
                   # bypass-paywalls-clean # TODO: find a replacement
+                  clearurls
                   consent-o-matic
                   darkreader
                   simple-translate
