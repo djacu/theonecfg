@@ -57,6 +57,8 @@ in
               "browser.newtabpage.activity-stream.showSponsoredTopSites" = false; # Disable sponsored shortcuts
               "browser.newtabpage.activity-stream.showWeather" = false; # Disable the weather widget
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
+              "extensions.formautofill.addresses.enabled" = false; # Disable built-in address saving
+              "extensions.formautofill.creditCards.enabled" = false; # Disable built-in card saving
               "media.eme.enabled" = true; # Enable DRM
               "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
               "sidebar.verticalTabs" = true; # Vertical tabs
