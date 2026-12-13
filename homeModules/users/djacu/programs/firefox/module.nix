@@ -31,28 +31,6 @@ in
             id = 0;
             name = "Personal";
             isDefault = true;
-            containers = {
-              personal = {
-                id = 1;
-                name = "Personal";
-                color = "turquoise";
-                icon = "fingerprint";
-              };
-              shopping = {
-                id = 2;
-                name = "Shopping";
-                color = "pink";
-                icon = "cart";
-              };
-              banking = {
-                id = 3;
-                name = "Banking";
-                color = "green";
-                icon = "dollar";
-              };
-            };
-            containersForce = true;
-
             extensions.packages =
               with pkgs.nur.repos.rycee.firefox-addons;
               (
@@ -61,7 +39,6 @@ in
                   # bypass-paywalls-clean # TODO: find a replacement
                   consent-o-matic
                   darkreader
-                  multi-account-containers
                   privacy-badger
                   simple-translate
                   sponsorblock
