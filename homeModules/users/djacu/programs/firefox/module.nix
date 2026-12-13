@@ -7,6 +7,83 @@
 let
   cfg = config.theonecfg.users.djacu;
   cfgFirefox = cfg.programs.firefox;
+
+  addons = pkgs.nur.repos.rycee.firefox-addons;
+
+  # The add-ons with a button on the toolbar, in this order. The buttons of
+  # the others are in the extensions menu.
+  toolbarAddons = [
+    addons.ublock-origin
+    addons.bitwarden
+    addons.darkreader
+  ];
+
+  # Firefox names an add-on's button after the add-on's id, in lower case and
+  # with "_" for every character other than a-z, 0-9, "_" and "-".
+  buttonId =
+    addon:
+    lib.stringAsChars (c: if builtins.match "[a-z0-9_-]" c == null then "_" else c) (
+      lib.toLower addon.addonId
+    )
+    + "-browser-action";
+
+  toolbarButtons = map buttonId toolbarAddons;
+  allButtons = map buttonId config.programs.firefox.profiles.personal.extensions.packages;
+
+  # Firefox's saved toolbar layout, as it writes it itself. It is set whole,
+  # so Firefox starts with this layout every time and a button moved by hand
+  # is back in its place after a restart. The layout is the one Firefox 161
+  # has with vertical tabs, without the buttons "New Tab" (new-tab-button)
+  # and "Search and manage tabs" (alltabs-button). A button that a later
+  # Firefox adds shows up at each start until it is listed here.
+  toolbarLayout = {
+    placements = {
+      widget-overflow-fixed-list = [ ];
+      unified-extensions-area = lib.subtractLists toolbarButtons allButtons;
+      nav-bar = [
+        "sidebar-button"
+        "back-button"
+        "forward-button"
+        "stop-reload-button"
+        "customizableui-special-spring1"
+        "vertical-spacer"
+        "urlbar-container"
+        "customizableui-special-spring2"
+        "downloads-button"
+        "fxa-toolbar-menu-button"
+        "reset-pbm-toolbar-button"
+      ]
+      ++ toolbarButtons
+      ++ [
+        "unified-extensions-button"
+        "smartwindow-group-tabs-button"
+        "ai-window-toggle"
+      ];
+      toolbar-menubar = [ "menubar-items" ];
+      TabsToolbar = [ ];
+      vertical-tabs = [ "tabbrowser-tabs" ];
+      PersonalToolbar = [ "personal-bookmarks" ];
+    };
+    # Buttons Firefox has placed once and does not place again.
+    seen = [
+      "reset-pbm-toolbar-button"
+      "ai-window-toggle"
+      "developer-button"
+      "screenshot-button"
+      "smartwindow-group-tabs-button"
+    ]
+    ++ allButtons;
+    dirtyAreaCache = [
+      "unified-extensions-area"
+      "nav-bar"
+      "TabsToolbar"
+      "vertical-tabs"
+      "PersonalToolbar"
+      "toolbar-menubar"
+    ];
+    currentVersion = 28;
+    newElementCount = 3;
+  };
 in
 {
   options.theonecfg.users.djacu.programs.firefox = {
@@ -81,6 +158,7 @@ in
               "browser.newtabpage.activity-stream.showSponsoredTopSites" = false; # Disable sponsored shortcuts
               "browser.newtabpage.activity-stream.showWeather" = false; # Disable the weather widget
               "browser.toolbars.bookmarks.visibility" = "never"; # Hide the bookmarks toolbar
+              "browser.uiCustomization.state" = builtins.toJSON toolbarLayout; # Toolbar layout
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
               "extensions.formautofill.addresses.enabled" = false; # Disable built-in address saving
               "extensions.formautofill.creditCards.enabled" = false; # Disable built-in card saving
