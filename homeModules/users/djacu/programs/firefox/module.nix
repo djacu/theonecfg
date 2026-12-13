@@ -34,7 +34,9 @@ let
   # so Firefox starts with this layout every time and a button moved by hand
   # is back in its place after a restart. The layout is the one Firefox 161
   # has with vertical tabs, without the buttons "New Tab" (new-tab-button)
-  # and "Search and manage tabs" (alltabs-button). A button that a later
+  # and "Search and manage tabs" (alltabs-button) and without the two of
+  # Smart Window (smartwindow-group-tabs-button, ai-window-toggle), which
+  # Firefox only creates when that feature is on. A button that a later
   # Firefox adds shows up at each start until it is listed here.
   toolbarLayout = {
     placements = {
@@ -54,11 +56,7 @@ let
         "reset-pbm-toolbar-button"
       ]
       ++ toolbarButtons
-      ++ [
-        "unified-extensions-button"
-        "smartwindow-group-tabs-button"
-        "ai-window-toggle"
-      ];
+      ++ [ "unified-extensions-button" ];
       toolbar-menubar = [ "menubar-items" ];
       TabsToolbar = [ ];
       vertical-tabs = [ "tabbrowser-tabs" ];
