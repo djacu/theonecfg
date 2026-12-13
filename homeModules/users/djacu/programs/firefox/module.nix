@@ -50,13 +50,9 @@ in
             settings = {
               "browser.bookmarks.showMobileBookmarks" = true; # Mobile bookmarks
               "browser.download.useDownloadDir" = false; # Ask for download location
-              "browser.in-content.dark-mode" = true; # Dark mode
               "browser.newtabpage.activity-stream.feeds.section.topstories" = false; # Disable top stories
-              "browser.newtabpage.activity-stream.feeds.sections" = false;
               "browser.newtabpage.activity-stream.feeds.system.topstories" = false; # Disable top stories
-              "browser.newtabpage.activity-stream.section.highlights.includePocket" = false; # Disable pocket
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
-              "extensions.pocket.enabled" = false; # Disable pocket
               "media.eme.enable" = true; # Enable DRM
               "media.gmp-widevinecdm.enable" = true; # Enable DRM
               "media.gmp-widevinecdm.visible" = true; # Enable DRM
