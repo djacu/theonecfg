@@ -162,6 +162,9 @@ in
           " " Use browser's native find with Ctrl-f
           unbind <C-f>
           "
+          " " Use browser's bookmarks sidebar with Ctrl-b
+          unbind <C-b>
+          "
           " "
           " " Binds
           " "
