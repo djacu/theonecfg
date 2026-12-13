@@ -22,6 +22,7 @@ in
 
     theonecfg.users.djacu.programs.firefox.enable = true;
 
+    theonecfg.programs.chromium.enable = true;
     theonecfg.programs.kitty.enable = true;
     theonecfg.programs.mpv.enable = true;
 
