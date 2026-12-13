@@ -63,6 +63,7 @@ in
               "browser.newtabpage.activity-stream.showSponsored" = false; # Disable sponsored stories
               "browser.newtabpage.activity-stream.showSponsoredTopSites" = false; # Disable sponsored shortcuts
               "browser.newtabpage.activity-stream.showWeather" = false; # Disable the weather widget
+              "browser.toolbars.bookmarks.visibility" = "never"; # Hide the bookmarks toolbar
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
               "extensions.formautofill.addresses.enabled" = false; # Disable built-in address saving
               "extensions.formautofill.creditCards.enabled" = false; # Disable built-in card saving
