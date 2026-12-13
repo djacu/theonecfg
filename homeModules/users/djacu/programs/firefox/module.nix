@@ -52,6 +52,9 @@ in
               "browser.download.useDownloadDir" = false; # Ask for download location
               "browser.newtabpage.activity-stream.feeds.section.topstories" = false; # Disable top stories
               "browser.newtabpage.activity-stream.feeds.system.topstories" = false; # Disable top stories
+              "browser.newtabpage.activity-stream.showSponsored" = false; # Disable sponsored stories
+              "browser.newtabpage.activity-stream.showSponsoredTopSites" = false; # Disable sponsored shortcuts
+              "browser.newtabpage.activity-stream.showWeather" = false; # Disable the weather widget
               "extensions.autoDisableScopes" = 0; # Auto enable extensions
               "media.eme.enabled" = true; # Enable DRM
               "privacy.globalprivacycontrol.enabled" = true; # Send Global Privacy Control
