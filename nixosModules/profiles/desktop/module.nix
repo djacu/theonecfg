@@ -31,6 +31,7 @@ in
     theonecfg.features.zoxide.enable = mkDefault true;
     theonecfg.hardware.brother-hll3280cdw.enable = mkDefault true;
     theonecfg.networking.basic-network.enable = mkDefault true;
+    theonecfg.programs.chromium.enable = mkDefault true;
 
   };
 
