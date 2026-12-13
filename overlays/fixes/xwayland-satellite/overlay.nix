@@ -19,8 +19,9 @@ in
           # size 1.7 times too big on every opening before asking for the
           # real one. UniFi Endpoint sometimes kept the too-big width, and its
           # window grew by that factor each time until the program was
-          # restarted. The patch divides by the surface's scale, as the code
-          # for a later change of the hints already does.
+          # restarted. The patch sets the limits with the function that a
+          # later change of the hints already goes through, which divides by
+          # the surface's scale.
           ./scale-size-limits-of-a-new-toplevel.patch
         ];
       });
