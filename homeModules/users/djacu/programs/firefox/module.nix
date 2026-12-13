@@ -41,8 +41,6 @@ in
                   darkreader
                   simple-translate
                   sponsorblock
-                  to-google-translate
-                  translate-web-pages
                   ublock-origin
                 ]
                 ++ (lib.optional cfgFirefox.tridactyl.enable tridactyl)
