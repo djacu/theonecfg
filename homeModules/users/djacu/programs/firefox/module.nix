@@ -243,6 +243,15 @@ in
         };
       }
 
+      # Open links and HTML files in Firefox. xdg-mime edits
+      # ~/.config/mimeapps.list in place, so the entries apps add themselves
+      # are kept; xdg.mimeApps would take over the whole file instead.
+      (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        home.activation.firefoxDefaultBrowser = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          run ${pkgs.xdg-utils}/bin/xdg-mime default firefox.desktop x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml
+        '';
+      })
+
       (lib.mkIf cfgFirefox.tridactyl.enable {
         home.file.".config/tridactyl/tridactylrc".text = ''
           " "
