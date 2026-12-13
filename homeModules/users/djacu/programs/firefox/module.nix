@@ -32,6 +32,10 @@ in
             # and keeps a new profile from getting it. The import wizard is
             # turned off with it.
             DisableProfileImport = true;
+
+            # No "Mozilla Firefox" folder of four bookmarks in a new profile.
+            # A profile that already ran keeps the ones it has.
+            NoDefaultBookmarks = true;
           };
 
           profiles.personal = {
