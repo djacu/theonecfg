@@ -20,6 +20,8 @@ let
 
   cfg = config.theonecfg.services.stash;
 
+  jsonFormat = pkgs.formats.json { };
+
   stashApikeySplice = pkgs.writeShellApplication {
     name = "stash-apikey-splice";
     runtimeInputs = [
@@ -60,14 +62,19 @@ let
     '';
   };
 
-  identifyBody = builtins.toJSON {
-    query = "mutation Identify($sources: [IdentifySourceInput!]!) { metadataIdentify(input: { sources: $sources }) }";
-    variables.sources = map (b: {
-      source = {
-        stash_box_endpoint = b.endpoint;
-      };
-    }) cfg.stashBoxes;
-  };
+  # Stash 0.32 runs an API Identify with exactly the options in the
+  # request: the defaults saved in its Identify dialog only fill in that
+  # dialog (task_identify.go hands the request's options to the job).
+  identifyInput = jsonFormat.generate "stash-identify-input.json" (
+    {
+      sources = map (b: {
+        source = {
+          stash_box_endpoint = b.endpoint;
+        };
+      }) cfg.stashBoxes;
+    }
+    // cfg.scheduledMaintenance.identify
+  );
 
   simpleBody =
     mutation:
@@ -99,11 +106,15 @@ let
       pkgs.jq
       pkgs.coreutils
     ];
-    # SC2016: the JSON bodies contain `$sources` as a GraphQL variable
-    # reference, not a bash variable. Keeping them in single quotes so
-    # bash passes them literally is intentional.
+    # SC2016: the GraphQL queries and jq programs contain `$name`-style
+    # GraphQL and jq variables, not bash ones. Keeping them in single
+    # quotes so bash passes them literally is intentional.
     excludeShellChecks = [ "SC2016" ];
     text = ''
+      # errexit is off inside $(...) without this, so a failed request in
+      # gql or tag_id would not stop the script.
+      shopt -s inherit_errexit
+
       if [ ! -r "${toString cfg.apiKeyFile}" ]; then
         echo "stash API key not readable: ${toString cfg.apiKeyFile}" >&2
         exit 1
@@ -111,22 +122,64 @@ let
       apikey="$(tr -d '\r\n' < "${toString cfg.apiKeyFile}")"
       endpoint="http://127.0.0.1:${toString cfg.port}/graphql"
 
-      post() {
-        local label="$1" body="$2" response
-        echo "Triggering: $label"
+      gql() {
+        local response
         response="$(curl -fsS --max-time 30 -X POST "$endpoint" \
           -H "Content-Type: application/json" \
           -H "ApiKey: $apikey" \
-          -d "$body")"
+          -d "$1")"
         if jq -e '.errors' <<< "$response" >/dev/null 2>&1; then
           echo "  GraphQL error: $response" >&2
           return 1
         fi
+        printf '%s\n' "$response"
+      }
+
+      post() {
+        local label="$1" body="$2" response
+        echo "Triggering: $label"
+        response="$(gql "$body")"
         echo "  Job ID: $(jq -r '.data | to_entries[0].value' <<< "$response")"
       }
 
+      # Identify takes its skip tags by id; the Nix input names them.
+      # Each name is looked up, and created if missing.
+      tag_id() {
+        local id
+        id="$(gql "$(jq -n --arg name "$1" '{
+          query: "query($name: String!) { findTags(tag_filter: {name: {value: $name, modifier: EQUALS}}) { tags { id } } }",
+          variables: {name: $name}
+        }')" | jq -r '.data.findTags.tags[0].id // empty')"
+        if [ -z "$id" ]; then
+          id="$(gql "$(jq -n --arg name "$1" '{
+            query: "mutation($name: String!) { tagCreate(input: {name: $name}) { id } }",
+            variables: {name: $name}
+          }')" | jq -r '.data.tagCreate.id')"
+        fi
+        printf '%s\n' "$id"
+      }
+
+      tag_ids='{}'
+      while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        id="$(tag_id "$name")"
+        tag_ids="$(jq --arg name "$name" --arg id "$id" '. + {($name): $id}' <<< "$tag_ids")"
+      done <<< "$(jq -r '[.. | objects | (.skipMultipleMatchTag, .skipSingleNamePerformerTag) | strings] | unique[]' ${identifyInput})"
+
+      identifyBody="$(jq --argjson ids "$tag_ids" '{
+        query: "mutation($input: IdentifyMetadataInput!) { metadataIdentify(input: $input) }",
+        variables: {input: walk(
+          if type == "object" then
+            with_entries(
+              if (.key == "skipMultipleMatchTag" or .key == "skipSingleNamePerformerTag") and (.value | type) == "string"
+              then .value = $ids[.value]
+              else .
+              end)
+          else . end)}
+      }' ${identifyInput})"
+
       post "scan"     '${scanBody}'
-      post "identify" '${identifyBody}'
+      post "identify" "$identifyBody"
       post "autotag"  '${autoTagBody}'
       post "generate" '${generateBody}'
       post "clean"    '${cleanBody}'
@@ -197,6 +250,17 @@ in
         description = ''
           systemd OnCalendar expression for when the maintenance pipeline fires.
           Default is 03:00 local time, daily.
+        '';
+      };
+      identify = mkOption {
+        type = jsonFormat.type;
+        default = { };
+        description = ''
+          Input for the nightly Identify, with the key names of Stash's
+          `IdentifyMetadataInput`. Without `sources`, every entry in
+          `stashBoxes` is used, in order. `skipMultipleMatchTag` and
+          `skipSingleNamePerformerTag` take tag names: the job looks each
+          one up, creates it if missing, and sends its id.
         '';
       };
     };
