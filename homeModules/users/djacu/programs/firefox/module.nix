@@ -318,6 +318,18 @@ in
           bind gR reader --tab
           "
           " "
+          " " Commands
+          " "
+          "
+          " " Bookmark every tab of the window in a new folder under Other Bookmarks:
+          " " bmarkall <folder name>. Without a name it asks for one.
+          command bmarkall jsb -d€ (name => name ? browser.tabs.query({currentWindow: true, hidden: false}).then(tabs => browser.bookmarks.create({title: name}).then(folder => tabs.reduce((done, t) => done.then(n => browser.bookmarks.create({parentId: folder.id, title: t.title, url: t.url}).then(() => n + 1, () => n)), Promise.resolve(0)).then(n => tri.excmds.fillcmdline_tmp(3000, "Bookmarked " + n + " of " + tabs.length + " tabs in Other Bookmarks/" + name)))) : tri.excmds.fillcmdline("bmarkall"))(JS_ARGS.slice(1).join(" ").trim())€
+          "
+          " " Open Firefox's bookmark manager, the Library window. Through the native
+          " " messenger, since an add-on cannot open Firefox's own pages.
+          command bmarkmgr exclaim_quiet ${config.programs.firefox.finalPackage}/bin/firefox -chrome chrome://browser/content/places/places.xhtml
+          "
+          " "
           " " Misc
           " "
           "
