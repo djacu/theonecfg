@@ -21,7 +21,8 @@ in
           # window grew by that factor each time until the program was
           # restarted. The patch sets the limits with the function that a
           # later change of the hints already goes through, which divides by
-          # the surface's scale.
+          # the surface's scale. Upstream's review asked for a splash
+          # window's fixed size to go through it as well.
           ./scale-size-limits-of-a-new-toplevel.patch
         ];
       });

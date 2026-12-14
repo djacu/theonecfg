@@ -1,8 +1,18 @@
 diff --git a/src/server/mod.rs b/src/server/mod.rs
-index a436331..26a8f25 100644
+index a436331..8818938 100644
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
-@@ -1470,23 +1470,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -8,7 +8,8 @@ mod tests;
+ 
+ use self::event::*;
+ use crate::xstate::{
+-    Decorations, MoveResizeDirection, WindowDims, WindowRole, WmHints, WmName, WmNormalHints,
++    Decorations, MoveResizeDirection, WinSize, WindowDims, WindowRole, WmHints, WmName,
++    WmNormalHints,
+ };
+ use crate::{X11Selection, XConnection, timespec_from_millis};
+ use clientside::MyWorld;
+@@ -1470,23 +1471,8 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
          );
  
          let toplevel = xdg.get_toplevel(&self.qh, entity);
@@ -28,7 +38,7 @@ index a436331..26a8f25 100644
  
          let group = window.attrs.group.and_then(|win| {
              let id = self.windows.get(&win).copied()?;
-@@ -1581,7 +1566,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1581,7 +1567,7 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
              b.run_on(&mut self.world);
          }
  
@@ -37,26 +47,32 @@ index a436331..26a8f25 100644
              xdg: XdgSurfaceData {
                  surface: xdg,
                  configured: false,
-@@ -1593,7 +1578,24 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
+@@ -1593,7 +1579,30 @@ impl<S: X11Selection + 'static> InnerServerState<S> {
                  wl: wl_decoration,
                  satellite: sat_decoration,
              },
 +        };
 +
-+        if let Some(hints) = &size_hints {
-+            let scale = self.world.get::<&SurfaceScaleFactor>(entity).unwrap().0;
-+            event::update_size_hints(&data, hints, scale);
-         }
 +        // Application splash windows are usually startup displays, so reporting their dimensions
 +        // as fixed has no downside. The upside is tiling Wayland compositors use fixed size as a
 +        // heurisitc to display those windows on a seperate floating level.
 +        // https://yalter.github.io/niri/Floating-Windows.html
-+        if splash {
-+            data.toplevel
-+                .set_min_size(dims.width.into(), dims.height.into());
-+            data.toplevel
-+                .set_max_size(dims.width.into(), dims.height.into());
-+        }
++        let size_hints = if splash {
++            let size = WinSize {
++                width: dims.width.into(),
++                height: dims.height.into(),
++            };
++            Some(WmNormalHints {
++                min_size: Some(size),
++                max_size: Some(size),
++            })
++        } else {
++            size_hints
++        };
++        if let Some(hints) = &size_hints {
++            let scale = self.world.get::<&SurfaceScaleFactor>(entity).unwrap().0;
++            event::update_size_hints(&data, hints, scale);
+         }
 +
 +        data
      }
