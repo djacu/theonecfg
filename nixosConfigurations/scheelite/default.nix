@@ -252,7 +252,44 @@ in
             apiKeyFile = config.sops.secrets."stashdb/api-key".path;
           }
         ];
-        scheduledMaintenance.enable = true;
+        scheduledMaintenance = {
+          enable = true;
+          # The defaults of Stash 0.32's Identify dialog, plus a tag on
+          # each kind of skipped scene.
+          identify = {
+            sources = [
+              { source.stash_box_endpoint = "https://stashdb.org/graphql"; }
+              { source.scraper_id = "builtin_autotag"; }
+            ];
+            options = {
+              fieldOptions = [
+                {
+                  field = "title";
+                  strategy = "OVERWRITE";
+                }
+                {
+                  field = "studio";
+                  strategy = "MERGE";
+                  createMissing = true;
+                }
+                {
+                  field = "performers";
+                  strategy = "MERGE";
+                  createMissing = true;
+                }
+                {
+                  field = "tags";
+                  strategy = "MERGE";
+                  createMissing = true;
+                }
+              ];
+              skipMultipleMatches = true;
+              skipMultipleMatchTag = "Identify: Multiple Matches";
+              skipSingleNamePerformers = true;
+              skipSingleNamePerformerTag = "Identify: Single Name Performer";
+            };
+          };
+        };
       };
       radarr = {
         enable = true;
