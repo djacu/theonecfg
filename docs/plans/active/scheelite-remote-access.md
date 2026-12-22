@@ -1121,9 +1121,9 @@ Each is reasoned and not yet tested on the real machines:
    Private DNS set to a provider hostname is expected to bypass the app's
    DNS setting; Off or Automatic should not. Not verified. Phase 3 checks
    it.
-1. The provider allows inbound UDP 4242 and a NixOS install. UDP 4242
-   reached the droplet on 2026-12-21 (the echo below). The NixOS install is
-   Phase 1.
+1. The provider allows inbound UDP 4242 and a NixOS install. Confirmed on
+   2026-12-21: NixOS is installed on the droplet, and Nebula on UDP 4242
+   serves scheelite and argentite there.
 1. The forward policy on scheelite (see "Routing to VLAN 10") lets mesh to
    LAN traffic through and nothing else. Run in the VM test on 2026-12-21:
    with `networking.nat` alone a LAN host reached a private network behind
@@ -1147,7 +1147,9 @@ Each is reasoned and not yet tested on the real machines:
    reserved address. Checked on the real droplet on 2026-12-21: a UDP
    packet sent from home to the reserved address on port 4242 was answered
    by a program bound to the anchor address, and the answer came back
-   through the home router. Nebula itself has not run there yet.
+   through the home router. Nebula has run there since the same day:
+   scheelite and argentite both complete handshakes with the lighthouse
+   through the reserved address.
 
 ## Open items for the owner
 

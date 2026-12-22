@@ -771,9 +771,9 @@ Further sections of the runbook, each a short list of steps:
 
 Requires Task 2 and the anchor check in Task 6 Step 3 to have reported no collision.
 
-- [ ] **Step 1:** Follow `docs/runbooks/nebula-certificates.md`: create the CA, then sign magnetite, scheelite and argentite. `secrets/magnetite.yaml` and `secrets/argentite.yaml` are new files. `secrets/scheelite.yaml` exists and gets one new key.
-- [ ] **Step 2:** Check each certificate with the runbook's print command. Expected: magnetite has `groups ["edge"]`, `networks ["10.10.0.1/24"]`; scheelite has `groups ["admin"]`, `networks ["10.10.0.2/24"]`, `unsafeNetworks ["10.0.10.0/24"]`; argentite has `groups ["admin"]`, `networks ["10.10.0.3/24"]`; every `notAfter` is in 2036.
-- [ ] **Step 3:** `git add` the new files under `nixosModules/services/nebula/pki/` and `secrets/`, and commit: `secrets: Nebula CA key and host keys for magnetite, scheelite and argentite`, with the certificates in the same commit.
+- [x] **Step 1:** Follow `docs/runbooks/nebula-certificates.md`: create the CA, then sign magnetite, scheelite and argentite. `secrets/magnetite.yaml` and `secrets/argentite.yaml` are new files. `secrets/scheelite.yaml` exists and gets one new key.
+- [x] **Step 2:** Check each certificate with the runbook's print command. Expected: magnetite has `groups ["edge"]`, `networks ["10.10.0.1/24"]`; scheelite has `groups ["admin"]`, `networks ["10.10.0.2/24"]`, `unsafeNetworks ["10.0.10.0/24"]`; argentite has `groups ["admin"]`, `networks ["10.10.0.3/24"]`; every `notAfter` is in 2036.
+- [x] **Step 3:** `git add` the new files under `nixosModules/services/nebula/pki/` and `secrets/`, and commit: `secrets: Nebula CA key and host keys for magnetite, scheelite and argentite`, with the certificates in the same commit.
 
 ### Task 9: Enable Nebula on the three hosts (agent)
 
@@ -787,13 +787,13 @@ Requires Task 2 and the anchor check in Task 6 Step 3 to have reported no collis
 
 - Consumes: Task 3's options, Task 6's registry entry, Task 8's certificates and secrets files.
 
-- [ ] **Step 1:** magnetite: `theonecfg.services.sops.enable = true;`, `theonecfg.services.nebula = { enable = true; isLighthouse = true; };`, and `services.nebula.networks.homelab.listen.host = "<ANCHOR_IP>";` under a comment: traffic for the reserved address arrives at the anchor address, and a reply only leaves as the reserved address when it is sent from there. With the default (`0.0.0.0`) Nebula answers from the droplet's own address and no member gets a reply (run in simulation on 2026-12-21: every check failed with the default and passed with the anchor).
+- [x] **Step 1:** magnetite: `theonecfg.services.sops.enable = true;`, `theonecfg.services.nebula = { enable = true; isLighthouse = true; };`, and `services.nebula.networks.homelab.listen.host = "<ANCHOR_IP>";` under a comment: traffic for the reserved address arrives at the anchor address, and a reply only leaves as the reserved address when it is sent from there. With the default (`0.0.0.0`) Nebula answers from the droplet's own address and no member gets a reply (run in simulation on 2026-12-21: every check failed with the default and passed with the anchor).
 
-- [ ] **Step 2:** scheelite: inside its existing `theonecfg.services = { ... }` block add `nebula.enable = true;`. The gateway role comes in Phase 2.
+- [x] **Step 2:** scheelite: inside its existing `theonecfg.services = { ... }` block add `nebula.enable = true;`. The gateway role comes in Phase 2.
 
-- [ ] **Step 3:** argentite: `theonecfg.services.sops.enable = true;` and `theonecfg.services.nebula.enable = true;`.
+- [x] **Step 3:** argentite: `theonecfg.services.sops.enable = true;` and `theonecfg.services.nebula.enable = true;`.
 
-- [ ] **Step 4:** Build all three.
+- [x] **Step 4:** Build all three.
 
 Run: `nix build --no-link .#nixosConfigurations.{magnetite,scheelite,argentite}.config.system.build.toplevel`
 Expected: all succeed.
@@ -817,8 +817,8 @@ Expected: `[]`. This is the path revocation takes into Nebula's configuration.
 
 ### Task 10: Deploy and verify Phase 1 (owner, agent)
 
-- [ ] **Step 1:** Deploy in this order: magnetite, scheelite, argentite (commands in Global Constraints; magnetite's address is `<PUBLIC_IP>`).
-- [ ] **Step 2:** Verify.
+- [x] **Step 1:** Deploy in this order: magnetite, scheelite, argentite (commands in Global Constraints; magnetite's address is `<PUBLIC_IP>`).
+- [x] **Step 2:** Verify.
 
 ```fish
 ssh djacu@<PUBLIC_IP> 'systemctl is-active nebula@homelab; ss -lun | grep 4242'
@@ -835,11 +835,11 @@ Expected: both units `active` and a listener on `<ANCHOR_IP>:4242`. scheelite an
 
 magnetite has no route to `10.0.10.0/24`, so a probe of a LAN address from there would fail for that reason and prove nothing. The VM test gives its lighthouse that route and checks that the gateway still refuses it.
 
-Result of the first run, 2026-12-21: magnetite and scheelite passed, and argentite's handshakes with the lighthouse timed out. The home router keeps the source port of outgoing UDP (measured from argentite with three ports), so scheelite and argentite both arrived from port 4242 and the router dropped the second. Fix: the module's listen port became a default, and argentite sets 4243 on the upstream option. Steps 1 and 2 are repeated for argentite after that.
+Result of the first run, 2026-12-21: magnetite and scheelite passed, and argentite's handshakes with the lighthouse timed out. The home router keeps the source port of outgoing UDP (measured from argentite with three ports), so scheelite and argentite both arrived from port 4242 and the router dropped the second. Fix: the module's listen port became a default, and argentite sets 4243 on the upstream option. Steps 1 and 2 are repeated for argentite after that. Second run, same day: argentite pings scheelite's mesh address, the SSH probe prints `ssh=0`, and argentite's log has its handshake with magnetite.
 
 - [ ] **Step 3 (owner): magnetite comes back unattended.** `ssh -t djacu@<PUBLIC_IP> sudo reboot`, wait a minute, then `ssh djacu@<PUBLIC_IP> 'systemctl is-active nebula@homelab'` prints `active` and `ssh djacu@scheelite 'journalctl -u nebula@homelab --since -5min | grep certName=magnetite | tail -1'` shows a new handshake.
 
-- [ ] **Step 4 (agent):** Record in the spec's "Remaining assumptions" that assumption 11 (the provider allows inbound UDP 4242 and a NixOS install) is confirmed, with the date.
+- [x] **Step 4 (agent):** Record in the spec's "Remaining assumptions" that assumption 11 (the provider allows inbound UDP 4242 and a NixOS install) is confirmed, with the date.
 
 - [ ] **Step 5:** Merge the PR.
 
