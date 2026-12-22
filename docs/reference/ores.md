@@ -16,7 +16,7 @@
 | copper     | malachite    | laptop      | Framework 13 gen 1                     | —                                   |
 | iron       | hematite     | —           | —                                      | —                                   |
 | iron       | limonite     | —           | —                                      | —                                   |
-| iron       | magnetite    | —           | —                                      | —                                   |
+| iron       | magnetite    | lighthouse  | DigitalOcean droplet (1 GiB)           | Nebula lighthouse and relay         |
 | lead       | galena       | —           | —                                      | —                                   |
 | lithium    | spodumene    | —           | —                                      | —                                   |
 | magnesium  | dolomite     | —           | —                                      | —                                   |

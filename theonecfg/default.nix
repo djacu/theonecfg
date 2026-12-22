@@ -17,6 +17,13 @@ inputs: {
       forwardAgent = true;
       meshAddress = "10.10.0.6";
     };
+    magnetite = {
+      type = "server";
+      forwardAgent = false;
+      meshAddress = "10.10.0.1";
+      # The reserved address at DigitalOcean, not the droplet's own.
+      publicAddress = "164.90.247.144";
+    };
     malachite = {
       type = "laptop";
       forwardAgent = true;
