@@ -41,8 +41,14 @@ let
 
   forwardedHosts = attrNames (filterAttrs (const (getAttr "forwardAgent")) theonecfg.knownHosts);
 
+  # A host marked sshOverMesh has no name any resolver answers for, so
+  # it is reached at its Nebula address, which its certificate fixes.
   mkHostMatchBlock = flip genAttrs (host: {
-    HostName = host;
+    HostName =
+      let
+        entry = theonecfg.knownHosts.${host};
+      in
+      if entry.sshOverMesh or false then entry.meshAddress else host;
     ForwardAgent = true;
     RemoteForward = [
       {

@@ -7,6 +7,7 @@ inputs: {
       type = "desktop";
       forwardAgent = true;
       meshAddress = "10.10.0.3";
+      sshOverMesh = true;
     };
     cassiterite = {
       type = "laptop";
@@ -16,6 +17,7 @@ inputs: {
       type = "laptop";
       forwardAgent = true;
       meshAddress = "10.10.0.6";
+      sshOverMesh = true;
     };
     magnetite = {
       type = "server";
