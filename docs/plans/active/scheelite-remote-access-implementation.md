@@ -630,7 +630,7 @@ Expected: `false`.
 
 Commit: `nixosConfigurations.magnetite: add the DigitalOcean droplet host`, and the runbook as `docs/runbooks: install a DigitalOcean droplet with nixos-anywhere`.
 
-- [ ] **Step 7 (owner): Install.** Follow the runbook. The command:
+- [x] **Step 7 (owner): Install.** Follow the runbook. The command:
 
 ```fish
 nix run .#nixos-anywhere -- --no-disko-deps --flake .#magnetite --target-host root@<DROPLET_IP>
@@ -644,15 +644,17 @@ Expected: `running`, `ext4`, about 2 GB of RAM. The first `ssh` asks to accept a
 
 Reboot once (`ssh -t djacu@<PUBLIC_IP> sudo reboot`; `-t` gives sudo a terminal to ask for the password) and repeat the last command.
 
-- [ ] **Step 8 (owner): Resize back.** Power off, resize to the 1 GiB plan, power on. `ssh djacu@<PUBLIC_IP> free -m` shows about 1 GB. The address is unchanged.
+- [x] **Step 8 (owner): Resize back.** Power off, resize to the 1 GiB plan, power on. `ssh djacu@<PUBLIC_IP> free -m` shows about 1 GB. The address is unchanged.
 
-- [ ] **Step 9 (owner): The age recipient.**
+- [x] **Step 9 (owner): The age recipient.**
 
 ```fish
 ssh djacu@<PUBLIC_IP> cat /etc/ssh/ssh_host_ed25519_key.pub | nix shell .#ssh-to-age -c ssh-to-age
 ```
 
 Report the `age1...` line.
+
+Result, 2026-12-21: installed twice. The first hash was that of an empty password (`mkpasswd` accepts an empty line): the Recovery Console let `djacu` in with no prompt, sudo refused the empty password, and nothing on the host could become root. The droplet was put back on Ubuntu with Settings → Rebuild, which kept its addresses, its size and the root SSH key, and installed again with a checked hash. The empty-password hash was replaced in the commit before any push. After the second install: host key fingerprint `SHA256:4sH4iPumIVwGOheo8qQdsT3GV/wjzrDKmwAg6u3LqYU`, compared on the Recovery Console; sudo takes the password; the reboot check passed; resized back to 1 GiB with both addresses unchanged; recipient `age1l4mt7uqcd56g3qa6zhsqdvf07dn6prw5yf7xkz58hs58jjsr2e6qv4ag2a`. The console that works is the Recovery Console (Settings tab). The Droplet Console needs DigitalOcean's agent. The runbook has the hash check and both console notes.
 
 ### Task 7: sops rules and the certificate runbook (agent)
 
@@ -662,9 +664,9 @@ Report the `age1...` line.
 
 - Create: `docs/runbooks/nebula-certificates.md`
 
-- [ ] **Step 1:** In `secrets/.sops.yaml` add the anchor `&magnetite_host <recipient from Task 6>` and two creation rules: `path_regex: magnetite\.yaml$` with `pgp: [ *djacu_pgp ]` and `age: [ *magnetite_host ]`; and `path_regex: nebula-ca\.yaml$` with `pgp: [ *djacu_pgp ]` only, under a comment that says the CA key has no host recipient on purpose.
+- [x] **Step 1:** In `secrets/.sops.yaml` add the anchor `&magnetite_host <recipient from Task 6>` and two creation rules: `path_regex: magnetite\.yaml$` with `pgp: [ *djacu_pgp ]` and `age: [ *magnetite_host ]`; and `path_regex: nebula-ca\.yaml$` with `pgp: [ *djacu_pgp ]` only, under a comment that says the CA key has no host recipient on purpose.
 
-- [ ] **Step 2:** Write `docs/runbooks/nebula-certificates.md` with these sections and command blocks. All commands are for the owner, in fish, run from the repo root. The sops and nebula-cert command forms below were checked on 2026-12-20 with a throwaway key and dummy content.
+- [x] **Step 2:** Write `docs/runbooks/nebula-certificates.md` with these sections and command blocks. All commands are for the owner, in fish, run from the repo root. The sops and nebula-cert command forms below were checked on 2026-12-20 with a throwaway key and dummy content.
 
 Setup, at the top of every session:
 
@@ -761,9 +763,9 @@ Further sections of the runbook, each a short list of steps:
 
 - "Without the YubiKey": The CA key is encrypted to the owner's PGP key only. It is recovered with the offline backup of that key (`docs/runbooks/renew-yubikey-gpg-subkeys.md`). The owner confirms once that the backup holds the encryption subkey.
 
-- [ ] **Step 3 (owner or agent, on argentite):** argentite's recipient in `secrets/.sops.yaml` has never decrypted anything. Check that it still matches the host key: `nix shell .#ssh-to-age -c ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub` prints the `argentite_host` value. It did on 2026-12-20. If it differs, replace the anchor before Task 8.
+- [x] **Step 3 (owner or agent, on argentite):** argentite's recipient in `secrets/.sops.yaml` has never decrypted anything. Check that it still matches the host key: `nix shell .#ssh-to-age -c ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub` prints the `argentite_host` value. It did on 2026-12-20. If it differs, replace the anchor before Task 8.
 
-- [ ] **Step 4:** Commit: `secrets/.sops.yaml: add magnetite and a PGP-only rule for the Nebula CA key`, and `docs/runbooks: sign and revoke Nebula certificates`.
+- [x] **Step 4:** Commit: `secrets/.sops.yaml: add magnetite and a PGP-only rule for the Nebula CA key`, and `docs/runbooks: sign and revoke Nebula certificates`.
 
 ### Task 8: The CA and the first three certificates (owner)
 

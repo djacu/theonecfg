@@ -702,7 +702,9 @@ confirming on DigitalOcean's pricing page before buying: $6 a month for
 1 GiB of RAM with 1000 GiB of transfer, $12 for 2 GiB with 2000 GiB, $4
 for 512 MiB with 500 GiB. Proposed: create the 1 GiB droplet, resize it to
 2 GiB (CPU and RAM only) for the install, and resize it back afterwards.
-The resize round trip has not been tried. A relayed video stream at 8
+The resize round trip was done on 2026-12-21: up to 2 GiB with the disk kept at
+25 GB, back down to 1 GiB after the install, and the droplet's addresses
+did not change. A relayed video stream at 8
 Mbit/s is about 3.6 GB an hour, so 1000 GiB covers close to 300 hours a
 month.
 
