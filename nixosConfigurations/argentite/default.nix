@@ -34,6 +34,10 @@
 
     theonecfg.services.sops.enable = true;
     theonecfg.services.nebula.enable = true;
+    # The home router keeps the source port of outgoing UDP, so two
+    # machines behind it cannot both talk to the lighthouse from the same
+    # port. scheelite has 4242.
+    services.nebula.networks.homelab.listen.port = 4243;
 
     theonecfg.storage.persistence.enable = true;
 
