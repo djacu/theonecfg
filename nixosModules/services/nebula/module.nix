@@ -130,6 +130,15 @@ in
         defaultText = literalExpression "theonecfg.knownHosts.scheelite.meshAddress";
         description = "Mesh address of the member that routes to the home LAN.";
       };
+
+      dns = mkOption {
+        type = str;
+        default = "10.0.10.111";
+        description = ''
+          Resolver on the home LAN. A roaming member asks it first while
+          Nebula runs.
+        '';
+      };
     };
   };
 
@@ -255,6 +264,27 @@ in
       # Not started at boot. `systemctl start nebula@homelab` starts it
       # and `systemctl stop nebula@homelab` stops it.
       systemd.services."nebula@${network}".wantedBy = mkForce [ ];
+
+      # openresolv lists the entries named here first and every other by
+      # name. With this the LAN resolver is asked first, and the local
+      # network's own resolvers stay behind it for when the mesh is down.
+      networking.resolvconf.extraConfig = "interface_order='lo lo[0-9]* nebula'";
+
+      # Registers the LAN resolver while Nebula runs and removes it when
+      # Nebula stops.
+      systemd.services.nebula-lan-dns = {
+        description = "LAN resolver while Nebula runs";
+        wantedBy = [ "nebula@${network}.service" ];
+        bindsTo = [ "nebula@${network}.service" ];
+        after = [ "nebula@${network}.service" ];
+        path = [ config.networking.resolvconf.package ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = "printf 'nameserver %s\\n' ${cfg.lan.dns} | resolvconf -a nebula.${network}";
+        preStop = "resolvconf -d nebula.${network}";
+      };
     })
 
     (mkIf config.theonecfg.services.sops.enable {

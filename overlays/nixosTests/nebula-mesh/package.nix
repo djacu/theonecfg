@@ -131,6 +131,7 @@ runTheonecfgNixOSTest {
           lan = {
             subnet = lanSubnet;
             gatewayMeshAddress = mesh.gateway;
+            dns = nodes.gateway.networking.primaryIPAddress;
           };
         };
       };
@@ -220,6 +221,33 @@ runTheonecfgNixOSTest {
       roamer.succeed(f"ip route get {gw_lan} | grep -q 'dev home0'")
       roamer.succeed("ip link del home0")
 
+      def nameservers():
+          return roamer.succeed("grep '^nameserver' /etc/resolv.conf").split()[1::2]
+
+
+      # Stand-ins for what the local network registers: the entry
+      # NetworkManager makes on a real laptop, and one whose name sorts
+      # before "nebula" in every locale. openresolv lists entries it has no
+      # order for by name.
+      local_dns = {"192.168.1.250", "192.168.1.251"}
+      roamer.succeed("printf 'nameserver 192.168.1.250\\n' | resolvconf -a NetworkManager")
+      roamer.succeed("printf 'nameserver 192.168.1.251\\n' | resolvconf -a eth9.dhcp")
+      roamer.wait_for_unit("nebula-lan-dns.service")
+      ns = nameservers()
+      assert ns[0] == gw_lan and local_dns <= set(ns[1:]), ns
+
+      # The entry comes back after a restart of Nebula and after a crash.
+      for how in (
+          "systemctl restart nebula@homelab.service",
+          "systemctl kill -s KILL nebula@homelab.service",
+      ):
+          roamer.succeed(how)
+          roamer.wait_until_succeeds(
+              "systemctl is-active nebula-lan-dns.service"
+              f" && grep -m1 '^nameserver' /etc/resolv.conf | grep -q '{gw_lan}'",
+              timeout=timedelta(seconds=30),
+          )
+
       # Unattended reboot of the gateway.
       gateway.shutdown()
       gateway.start()
@@ -227,5 +255,15 @@ runTheonecfgNixOSTest {
       roamer.wait_until_succeeds(
           f"curl -sf --max-time 8 http://{lan_ip}/", timeout=timedelta(seconds=120)
       )
+
+      # Mesh unreachable: the local server stays behind the LAN resolver.
+      lighthouse.shutdown()
+      ns = nameservers()
+      assert ns[0] == gw_lan and local_dns <= set(ns[1:]), ns
+
+      # Nebula stopped: the LAN resolver is gone, the local server is still there.
+      roamer.systemctl("stop nebula@homelab.service")
+      roamer.wait_until_fails(f"grep -q '{gw_lan}' /etc/resolv.conf")
+      assert local_dns <= set(nameservers()), nameservers()
     '';
 }
