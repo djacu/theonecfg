@@ -185,8 +185,10 @@ in
         # Set for every role. Left unset, the upstream module gives a
         # member that is neither lighthouse nor relay a random port. Zero
         # asks for a random one, which Nebula recommends for a member that
-        # moves between networks.
-        listen.port = if cfg.roaming.enable then 0 else port;
+        # moves between networks. A default only: two members behind one
+        # router that keeps UDP source ports need different ports, and the
+        # second sets its own on the upstream option.
+        listen.port = mkDefault (if cfg.roaming.enable then 0 else port);
 
         firewall.outbound = [
           {
