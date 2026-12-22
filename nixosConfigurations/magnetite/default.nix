@@ -51,11 +51,7 @@
     theonecfg.profiles.common.enable = true;
     # No smart card is ever plugged into a droplet.
     services.pcscd.enable = false;
-    services.openssh.settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "no";
-    };
+    services.openssh.settings.PermitRootLogin = "no";
 
     users.mutableUsers = false;
     theonecfg.users.djacu.enable = true;

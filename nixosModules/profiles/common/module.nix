@@ -36,6 +36,13 @@ in
     };
 
     services.openssh.enable = mkDefault isNotContainer;
+    # Keys only. Every member of the Nebula mesh reaches the SSH port of
+    # every other member, so a lost device must not be able to try
+    # passwords.
+    services.openssh.settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
     services.openssh.extraConfig = ''
       StreamLocalBindUnlink yes
     '';
