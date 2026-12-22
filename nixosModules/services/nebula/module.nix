@@ -11,11 +11,14 @@ let
     ;
 
   inherit (lib.lists)
+    count
+    optional
     optionals
     ;
 
   inherit (lib.modules)
     mkDefault
+    mkForce
     mkIf
     mkMerge
     ;
@@ -98,6 +101,36 @@ in
         description = "Public address members dial to reach the lighthouse.";
       };
     };
+
+    gateway = {
+      enable = mkEnableOption "routing between the mesh and the home LAN, for members in the group admin";
+
+      lanInterface = mkOption {
+        type = str;
+        description = "Interface of this host on the home LAN.";
+      };
+    };
+
+    roaming.enable = mkEnableOption ''
+      the settings of a member that moves between networks: a random listen
+      port, a route to the home LAN through the mesh, and Nebula started by
+      hand instead of at boot
+    '';
+
+    lan = {
+      subnet = mkOption {
+        type = str;
+        default = "10.0.10.0/24";
+        description = "The home LAN.";
+      };
+
+      gatewayMeshAddress = mkOption {
+        type = str;
+        default = theonecfg.knownHosts.scheelite.meshAddress;
+        defaultText = literalExpression "theonecfg.knownHosts.scheelite.meshAddress";
+        description = "Mesh address of the member that routes to the home LAN.";
+      };
+    };
   };
 
   config = mkIf cfg.enable (mkMerge [
@@ -108,6 +141,15 @@ in
           # output, and checking that would build it during evaluation.
           assertion = !(builtins.isPath cfg.certFile) || builtins.pathExists cfg.certFile;
           message = "theonecfg.services.nebula: no certificate at ${toString cfg.certFile}. Sign one, see docs/runbooks/nebula-certificates.md.";
+        }
+        {
+          assertion =
+            count (role: role) [
+              cfg.isLighthouse
+              cfg.gateway.enable
+              cfg.roaming.enable
+            ] <= 1;
+          message = "theonecfg.services.nebula: at most one of isLighthouse, gateway.enable and roaming.enable can be set.";
         }
       ]
       # Nebula refuses to start on an entry that is not a fingerprint, and
@@ -132,8 +174,10 @@ in
         };
 
         # Set for every role. Left unset, the upstream module gives a
-        # member that is neither lighthouse nor relay a random port.
-        listen.port = port;
+        # member that is neither lighthouse nor relay a random port. Zero
+        # asks for a random one, which Nebula recommends for a member that
+        # moves between networks.
+        listen.port = if cfg.roaming.enable then 0 else port;
 
         firewall.outbound = [
           {
@@ -145,13 +189,22 @@ in
         # One definition. Nebula takes the rules in list order, and two
         # definitions would merge in an order this module does not control.
         # The lighthouse admits nothing: it only introduces and relays.
-        firewall.inbound = optionals (!cfg.isLighthouse) [
-          {
+        firewall.inbound =
+          optionals (!cfg.isLighthouse) [
+            {
+              port = "any";
+              proto = "any";
+              group = "admin";
+            }
+          ]
+          # Traffic for the LAN is checked against the rules that name its
+          # range, and against no other.
+          ++ optional cfg.gateway.enable {
             port = "any";
             proto = "any";
             group = "admin";
-          }
-        ];
+            local_cidr = cfg.lan.subnet;
+          };
 
         settings = {
           pki.blocklist = blocklist;
@@ -168,6 +221,41 @@ in
       # shows whether a tunnel is direct or relayed.
       environment.systemPackages = [ config.services.nebula.networks.${network}.package ];
     }
+
+    (mkIf cfg.gateway.enable {
+      # Traffic from the mesh leaves for the LAN with this host's LAN
+      # address as its source, so no LAN host needs a route to the mesh.
+      # This also turns IPv4 forwarding on.
+      networking.nat = {
+        enable = true;
+        internalInterfaces = [ "nebula.${network}" ];
+        externalInterface = cfg.gateway.lanInterface;
+      };
+
+      # networking.nat turns forwarding on for every interface of the
+      # host, and its chain holds accept rules only: mesh to LAN, and
+      # replies. With the policy at drop those rules are the whole list,
+      # so nothing is forwarded between the LAN, the mesh and any other
+      # network this host has, such as a container's.
+      networking.firewall.extraCommands = "ip46tables -w -P FORWARD DROP";
+      networking.firewall.extraStopCommands = "ip46tables -w -P FORWARD ACCEPT";
+    })
+
+    (mkIf cfg.roaming.enable {
+      # The metric is higher than that of any route NetworkManager adds,
+      # so at home the LAN is reached directly and not through the tunnel.
+      services.nebula.networks.${network}.settings.tun.unsafe_routes = [
+        {
+          route = cfg.lan.subnet;
+          via = cfg.lan.gatewayMeshAddress;
+          metric = 2000;
+        }
+      ];
+
+      # Not started at boot. `systemctl start nebula@homelab` starts it
+      # and `systemctl stop nebula@homelab` stops it.
+      systemd.services."nebula@${network}".wantedBy = mkForce [ ];
+    })
 
     (mkIf config.theonecfg.services.sops.enable {
       sops.secrets."nebula/host-key" = {

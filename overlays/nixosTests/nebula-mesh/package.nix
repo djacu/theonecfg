@@ -73,6 +73,15 @@ runTheonecfgNixOSTest {
       theonecfg.services.nebula = member "lighthouse" // {
         isLighthouse = true;
       };
+      # What an intruder with root on the rented server would add. Without
+      # it the lighthouse has no route to the LAN range, and the probes
+      # from it would fail for that reason alone.
+      services.nebula.networks.homelab.settings.tun.unsafe_routes = [
+        {
+          route = lanSubnet;
+          via = mesh.gateway;
+        }
+      ];
     };
 
     router = {
@@ -88,14 +97,20 @@ runTheonecfgNixOSTest {
     };
 
     gateway =
-      { nodes, ... }:
+      { nodes, pkgs, ... }:
       {
         imports = [ (web "gateway") ];
         virtualisation.vlans = [ 2 ];
         networking.defaultGateway = routerLanAddress nodes;
         theonecfg.services.nebula = member "gateway" // {
           lighthouse = lighthouseOf nodes;
+          gateway = {
+            enable = true;
+            lanInterface = "eth1";
+          };
+          lan.subnet = lanSubnet;
         };
+        environment.systemPackages = [ pkgs.socat ];
       };
 
     lanhost =
@@ -112,36 +127,105 @@ runTheonecfgNixOSTest {
         virtualisation.vlans = [ 1 ];
         theonecfg.services.nebula = member "roamer" // {
           lighthouse = lighthouseOf nodes;
+          roaming.enable = true;
+          lan = {
+            subnet = lanSubnet;
+            gatewayMeshAddress = mesh.gateway;
+          };
         };
       };
   };
 
-  testScript = ''
-    from datetime import timedelta
+  testScript =
+    { nodes, ... }:
+    ''
+      from datetime import timedelta
 
-    start_all()
-    for m in (lighthouse, gateway, roamer):
-        m.wait_for_unit("nebula@homelab.service")
+      gw_lan = "${nodes.gateway.networking.primaryIPAddress}"
+      lan_ip = "${nodes.lanhost.networking.primaryIPAddress}"
 
-    # Members reach each other over the mesh, in both directions.
-    roamer.wait_until_succeeds("ping -c1 -W2 10.10.0.2", timeout=timedelta(seconds=60))
-    gateway.succeed("ping -c1 -W2 10.10.0.10")
+      start_all()
+      for m in (lighthouse, gateway):
+          m.wait_for_unit("nebula@homelab.service")
 
-    # Fixed port for members that stay put; a lighthouse always needs one.
-    lighthouse.succeed("ss -lun | grep -q ':4242 '")
-    gateway.succeed("ss -lun | grep -q ':4242 '")
+      # A roaming member does not start Nebula at boot.
+      roamer.wait_for_unit("multi-user.target")
+      roamer.fail("systemctl is-active nebula@homelab.service")
+      roamer.succeed("systemctl start nebula@homelab.service")
 
-    # The lighthouse holds a certificate no rule admits. The same request
-    # from a member the rules admit is the control.
-    assert roamer.succeed("curl -sf --max-time 4 http://10.10.0.2/").strip() == "gateway"
-    lighthouse.fail("ping -c1 -W2 10.10.0.2")
-    lighthouse.fail("ping -c1 -W2 10.10.0.10")
-    lighthouse.fail("curl -sf --max-time 4 http://10.10.0.2/")
+      # Members reach each other over the mesh, in both directions.
+      roamer.wait_until_succeeds("ping -c1 -W2 10.10.0.2", timeout=timedelta(seconds=60))
+      gateway.succeed("ping -c1 -W2 10.10.0.10")
 
-    # The query the owner's checks use works as root.
-    roamer.succeed(
-        "nebula ctl -socket /run/nebula/homelab/ctl.sock print-tunnel -json 10.10.0.2"
-        " | tr -d ' \\n' | grep -q '\"currentRemote\":'"
-    )
-  '';
+      # Fixed port for members that stay put; a lighthouse always needs one.
+      lighthouse.succeed("ss -lun | grep -q ':4242 '")
+      gateway.succeed("ss -lun | grep -q ':4242 '")
+
+      # The lighthouse holds a certificate no rule admits. The same request
+      # from a member the rules admit is the control.
+      assert roamer.succeed("curl -sf --max-time 4 http://10.10.0.2/").strip() == "gateway"
+      lighthouse.fail("ping -c1 -W2 10.10.0.2")
+      lighthouse.fail("ping -c1 -W2 10.10.0.10")
+      lighthouse.fail("curl -sf --max-time 4 http://10.10.0.2/")
+
+      # The query the owner's checks use works as root.
+      roamer.succeed(
+          "nebula ctl -socket /run/nebula/homelab/ctl.sock print-tunnel -json 10.10.0.2"
+          " | tr -d ' \\n' | grep -q '\"currentRemote\":'"
+      )
+
+      # The gateway's LAN address and a LAN-only host, through the mesh.
+      assert roamer.succeed(f"curl -sf --max-time 8 http://{gw_lan}/").strip() == "gateway"
+      assert roamer.succeed(f"curl -sf --max-time 8 http://{lan_ip}/").strip() == "lanhost"
+      # The LAN-only host sees the gateway as the source.
+      lanhost.succeed(f"grep -q '^{gw_lan} ' /var/log/nginx/access.log")
+      roamer.succeed("ip route show 192.168.2.0/24 | grep -q 'dev nebula.homelab.*metric 2000'")
+      roamer.fail("ss -lun | grep -q ':4242 '")
+
+      # The lighthouse has a route into the tunnel for the LAN range, and the
+      # gateway's rules still refuse it.
+      lighthouse.succeed("ip route show 192.168.2.0/24 | grep -q 'dev nebula.homelab'")
+      lighthouse.fail(f"curl -sf --max-time 4 http://{gw_lan}/")
+      lighthouse.fail(f"curl -sf --max-time 4 http://{lan_ip}/")
+
+      # scheelite has private container networks and port forwards into them.
+      # The gateway forwards mesh to LAN and nothing else.
+      gateway.succeed(
+          "ip netns add inner"
+          " && ip link add ve-inner type veth peer name eth0 netns inner"
+          " && ip addr add 10.233.1.1/32 dev ve-inner && ip link set ve-inner up"
+          " && ip route add 10.233.1.2/32 dev ve-inner"
+          " && ip -n inner link set lo up && ip -n inner link set eth0 up"
+          " && ip -n inner addr add 10.233.1.2/32 dev eth0"
+          " && ip -n inner route add 10.233.1.1/32 dev eth0"
+          " && ip -n inner route add default via 10.233.1.1 dev eth0"
+          " && iptables -w -t nat -A PREROUTING -p tcp --dport 5435"
+          " -j DNAT --to-destination 10.233.1.2:5432"
+          " && systemd-run --unit=inner-listener ip netns exec inner"
+          " /run/current-system/sw/bin/socat TCP-LISTEN:5432,fork,reuseaddr EXEC:/run/current-system/sw/bin/true"
+      )
+      probe = "timeout 3 bash -c '</dev/tcp/{}/{}'"
+      gateway.wait_until_succeeds(probe.format("10.233.1.2", 5432), timeout=timedelta(seconds=30))  # control
+      lanhost.succeed(f"ip route add 10.233.1.0/24 via {gw_lan}")
+      lanhost.fail(probe.format("10.233.1.2", 5432))  # routed from the LAN
+      lanhost.fail(probe.format(gw_lan, 5435))  # port forward, from the LAN
+      roamer.fail(probe.format(gw_lan, 5435))  # port forward, from the mesh
+
+      # At home: a LAN route at NetworkManager's wifi metric wins.
+      roamer.succeed(
+          "ip link add home0 type dummy && ip link set home0 up"
+          " && ip addr add 192.168.2.200/24 dev home0 noprefixroute"
+          " && ip route add 192.168.2.0/24 dev home0 metric 600"
+      )
+      roamer.succeed(f"ip route get {gw_lan} | grep -q 'dev home0'")
+      roamer.succeed("ip link del home0")
+
+      # Unattended reboot of the gateway.
+      gateway.shutdown()
+      gateway.start()
+      gateway.wait_for_unit("nebula@homelab.service")
+      roamer.wait_until_succeeds(
+          f"curl -sf --max-time 8 http://{lan_ip}/", timeout=timedelta(seconds=120)
+      )
+    '';
 }
