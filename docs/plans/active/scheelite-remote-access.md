@@ -1106,11 +1106,22 @@ Each is reasoned and not yet tested on the real machines:
 1. The provider allows inbound UDP 4242 and a NixOS install. Check before
    buying.
 1. The forward policy on scheelite (see "Routing to VLAN 10") lets mesh to
-   LAN traffic through and nothing else. Reasoned from the pinned
-   `networking.nat` module, not run. The VM test in Phase 1 checks it, and
-   Phase 2 checks the Postgres port forward on scheelite itself.
-1. The DNS unit comes back after Nebula restarts or crashes. Reasoned from
-   systemd's dependency rules, not run. The VM test checks both.
+   LAN traffic through and nothing else. Run in the VM test on 2026-12-21:
+   with `networking.nat` alone a LAN host reached a private network behind
+   the gateway, and with the policy neither the LAN nor the mesh did, while
+   mesh to LAN traffic still passed, also after a reboot of the gateway.
+   Not yet run on scheelite itself. Phase 2 checks the Postgres port
+   forward there.
+1. The DNS unit comes back after Nebula restarts or crashes. Run in the VM
+   test on 2026-12-21: it returned after `systemctl restart` and after a
+   kill of Nebula. Two things seen in that run. Without `interface_order`
+   openresolv lists entries by name, so the LAN resolver came second behind
+   a local entry whose name sorts before `nebula`. And every change to the
+   resolver list restarts nscd, the name service cache. Seven changes
+   within a second, which the test makes, hit that unit's start limit and
+   left it stopped. One start or stop of Nebula is one change. A Nebula
+   that starts cleanly and then crashes three times within ten seconds
+   would do the same on a laptop. Nothing guards against that.
 1. The reserved address carries Nebula. In simulation it does, once Nebula
    on the VPS is bound to the anchor address. DigitalOcean's documentation
    does not say that a UDP reply sent from the anchor address leaves as the

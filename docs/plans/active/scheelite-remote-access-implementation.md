@@ -94,11 +94,11 @@ ______________________________________________________________________
 
 - Add: `docs/plans/active/scheelite-remote-access-implementation.md`
 
-- [ ] **Step 1:** `git switch -c djacu/remote-access-phase-1` from an up to date `main`.
+- [x] **Step 1:** `git switch -c djacu/remote-access-phase-1` from an up to date `main`.
 
-- [ ] **Step 2:** `nix fmt docs/plans/active/scheelite-remote-access.md docs/plans/active/scheelite-remote-access-implementation.md`
+- [x] **Step 2:** `nix fmt docs/plans/active/scheelite-remote-access.md docs/plans/active/scheelite-remote-access-implementation.md`
 
-- [ ] **Step 3:** Commit both files. Subject: `docs/plans/active: scheelite remote access design and implementation plan`. Body: one sentence on what the two files are, then `Closes #39`.
+- [x] **Step 3:** Commit both files. Subject: `docs/plans/active: scheelite remote access design and implementation plan`. Body: one sentence on what the two files are, then `Closes #39`.
 
 ### Task 2: The `10.10.0.0/24` check (owner, agent)
 
@@ -151,7 +151,9 @@ options.theonecfg.services.nebula = {
 
 - Produces: the VM test attribute `pkgs.theonecfgNixosTests.nebula-mesh`, with nodes `lighthouse`, `router`, `gateway`, `lanhost`, `roamer`.
 
-- [ ] **Step 1: Write the failing test**
+As built (2026-12-21): each option was declared in the task whose test first exercises it. Task 3 declares `enable`, `caFile`, `certFile`, `keyFile`, `isLighthouse` and `lighthouse.*`. Task 4 adds `gateway.*`, `roaming.enable`, `lan.subnet`, `lan.gatewayMeshAddress` and the one-role assertion. Task 5 adds `lan.dns`. The test nodes also set `networking.useDHCP = false`, and the test has one more line than shown here: the roamer fetches the gateway's page over the mesh before the lighthouse is shown to be refused.
+
+- [x] **Step 1: Write the failing test**
 
 `overlays/nixosTests/nebula-mesh/package.nix`. The function takes `lib`, `nebula`, `runCommand`, `runTheonecfgNixOSTest`. Test PKI, built once:
 
@@ -222,12 +224,12 @@ roamer.succeed(
 
 Durations are `timedelta` values, as in `overlays/nixosTests/fprintd-lid/package.nix`. A bare number is deprecated at the pin.
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `git add -N overlays/nixosTests/nebula-mesh/package.nix && nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: evaluation error, `The option 'theonecfg.services.nebula' does not exist`.
 
-- [ ] **Step 3: Implement the module**
+- [x] **Step 3: Implement the module**
 
 `nixosModules/services/nebula/module.nix`, arguments `{ config, lib, theonecfg, ... }`. Options as in the Interfaces block. What `enable` produces, by role:
 
@@ -259,17 +261,17 @@ Also in this step:
   - At most one of `isLighthouse`, `gateway.enable`, `roaming.enable` is true.
   - Every `blocklist` entry matches `[0-9a-f]{64}`, with a message that names the bad entry. Nebula refuses to start on an entry that is not hex, and the unit then restarts without end (checked: `pki.blocklist entries are not hex certificate fingerprints`).
 
-- [ ] **Step 4: Run the test and see it pass**
+- [x] **Step 4: Run the test and see it pass**
 
 Run: `git add -N nixosModules/services/nebula/module.nix && nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: the build succeeds.
 
-- [ ] **Step 5: The missing-certificate message (Review Focus 3)**
+- [x] **Step 5: The missing-certificate message (Review Focus 3)**
 
 Run: `nix eval --impure --expr '(builtins.getFlake (toString ./.)).nixosConfigurations.test-vm.extendModules { modules = [ { theonecfg.services.nebula = { enable = true; keyFile = "/x"; lighthouse.meshAddress = "10.10.0.1"; lighthouse.publicAddress = "192.0.2.1"; }; } ]; }' --apply 'c: c.config.system.build.toplevel.drvPath'`
 Expected: fails, and the error text contains `no certificate at` and `docs/runbooks/nebula-certificates.md`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Two commits: the registry and module (`nixosModules.theonecfg.services.nebula: add a Nebula mesh member module`), then the test (`pkgs.theonecfgNixosTests.nebula-mesh: test mesh membership and lighthouse isolation`).
 
@@ -286,7 +288,7 @@ Two commits: the registry and module (`nixosModules.theonecfg.services.nebula: a
 
 - Produces: `gateway.enable`, `gateway.lanInterface` and the route half of `roaming.enable` take effect.
 
-- [ ] **Step 1: Extend the test**
+- [x] **Step 1: Extend the test**
 
 Node changes:
 
@@ -334,10 +336,10 @@ gateway.succeed(
     " && iptables -w -t nat -A PREROUTING -p tcp --dport 5435"
     " -j DNAT --to-destination 10.233.1.2:5432"
     " && systemd-run --unit=inner-listener ip netns exec inner"
-    " socat TCP-LISTEN:5432,fork,reuseaddr EXEC:/run/current-system/sw/bin/true"
+    " /run/current-system/sw/bin/socat TCP-LISTEN:5432,fork,reuseaddr EXEC:/run/current-system/sw/bin/true"
 )
 probe = "timeout 3 bash -c '</dev/tcp/{}/{}'"
-gateway.wait_until_succeeds(probe.format("10.233.1.2", 5432))  # control
+gateway.wait_until_succeeds(probe.format("10.233.1.2", 5432), timeout=timedelta(seconds=30))  # control
 lanhost.succeed(f"ip route add 10.233.1.0/24 via {gw_lan}")
 lanhost.fail(probe.format("10.233.1.2", 5432))  # routed from the LAN
 lanhost.fail(probe.format(gw_lan, 5435))  # port forward, from the LAN
@@ -363,12 +365,14 @@ roamer.wait_until_succeeds(
 
 The `inner` namespace does not survive the gateway's reboot, so its block stays above the reboot block.
 
-- [ ] **Step 2: Run it and see it fail**
+As built (2026-12-21): `socat` is called by its full path, because a unit started with `systemd-run` does not have the system profile on its path. The implementation went in two runs. With `networking.nat` and no forward policy the test failed at `lanhost.fail(probe.format("10.233.1.2", 5432))`: the LAN host got through. With the policy it passed.
+
+- [x] **Step 2: Run it and see it fail**
 
 Run: `nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: fails at the first new `curl`, because nothing routes or admits LAN traffic yet.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `gateway.enable`: `{ port = "any"; proto = "any"; group = "admin"; local_cidr = cfg.lan.subnet; }` as the second entry of `firewall.inbound`, and `networking.nat = { enable = true; internalInterfaces = [ "nebula.homelab" ]; externalInterface = cfg.gateway.lanInterface; }`. No `ip_forward` sysctl: `networking.nat` sets it.
 
@@ -378,12 +382,12 @@ Expected: fails at the first new `curl`, because nothing routes or admits LAN tr
 
 - `roaming.enable`, off at boot: `systemd.services."nebula@homelab".wantedBy = lib.mkForce [ ];`. The upstream module starts the unit with `multi-user.target`. The owner starts it on a laptop with `sudo systemctl start nebula@homelab` and stops it the same way. No option for this: every roaming member behaves so.
 
-- [ ] **Step 4: Run the test and see it pass**
+- [x] **Step 4: Run the test and see it pass**
 
 Run: `nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: the build succeeds.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `nixosModules.theonecfg.services.nebula: add the LAN gateway role and the LAN route for roaming members`. The test changes go in the same commit.
 
@@ -398,7 +402,7 @@ Expected: the build succeeds.
 
 - Produces: the unit `nebula-lan-dns.service` on roaming members, and the resolvconf key `nebula.homelab`.
 
-- [ ] **Step 1: Extend the test**
+- [x] **Step 1: Extend the test**
 
 Insert before the gateway reboot block:
 
@@ -406,11 +410,15 @@ Insert before the gateway reboot block:
 def nameservers():
     return roamer.succeed("grep '^nameserver' /etc/resolv.conf").split()[1::2]
 
-# Stand-in for the entry NetworkManager registers on a real laptop.
+# Stand-ins for what the local network registers: the entry NetworkManager
+# makes on a real laptop, and one whose name sorts before "nebula" in every
+# locale. openresolv lists entries it has no order for by name.
+local_dns = {"192.168.1.250", "192.168.1.251"}
 roamer.succeed("printf 'nameserver 192.168.1.250\\n' | resolvconf -a NetworkManager")
+roamer.succeed("printf 'nameserver 192.168.1.251\\n' | resolvconf -a eth9.dhcp")
 roamer.wait_for_unit("nebula-lan-dns.service")
 ns = nameservers()
-assert ns[0] == gw_lan and "192.168.1.250" in ns[1:], ns
+assert ns[0] == gw_lan and local_dns <= set(ns[1:]), ns
 
 # The entry comes back after a restart of Nebula and after a crash.
 for how in ("systemctl restart nebula@homelab.service",
@@ -423,7 +431,7 @@ for how in ("systemctl restart nebula@homelab.service",
     )
 ```
 
-The assertions compare positions and membership, not the whole list, because the test VM may carry a resolver of its own. If the crash case fails, the unit's dependencies are wrong for an automatic restart and have to change (for example `partOf` in place of `bindsTo`); the assertion stays.
+The assertions compare positions and membership, not the whole list, because the test VM may carry a resolver of its own. The second stand-in was added on 2026-12-21: with only the `NetworkManager` entry the test passed without `interface_order`, because `nebula.homelab` happened to sort first in the VM's locale. If the crash case fails, the unit's dependencies are wrong for an automatic restart and have to change (for example `partOf` in place of `bindsTo`); the assertion stays.
 
 Append at the very end (it shuts nodes down):
 
@@ -431,20 +439,20 @@ Append at the very end (it shuts nodes down):
 # Mesh unreachable (Review Focus 1): the local server stays behind AdGuard.
 lighthouse.shutdown()
 ns = nameservers()
-assert ns[0] == gw_lan and "192.168.1.250" in ns[1:], ns
+assert ns[0] == gw_lan and local_dns <= set(ns[1:]), ns
 
 # Nebula stopped: the LAN resolver is gone, the local server is still there.
 roamer.systemctl("stop nebula@homelab.service")
 roamer.wait_until_fails(f"grep -q '{gw_lan}' /etc/resolv.conf")
-assert "192.168.1.250" in nameservers(), nameservers()
+assert local_dns <= set(nameservers()), nameservers()
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: fails waiting for `nebula-lan-dns.service`.
 
-- [ ] **Step 3: Implement, under `roaming.enable`**
+- [x] **Step 3: Implement, under `roaming.enable`**
 
 - `networking.resolvconf.extraConfig = "interface_order='lo lo[0-9]* nebula'";`
 
@@ -452,12 +460,12 @@ Expected: fails waiting for `nebula-lan-dns.service`.
 
 No metric and no `-x` on the `resolvconf -a` call. openresolv lists entries that carry a metric after all others, which was tested on 2026-12-20 and is recorded in the spec's "Away from home" section.
 
-- [ ] **Step 4: Run the test and see it pass**
+- [x] **Step 4: Run the test and see it pass**
 
 Run: `nix build --no-link -L .#theonecfgNixosTests.nebula-mesh`
 Expected: the build succeeds.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `nixosModules.theonecfg.services.nebula: register the LAN resolver while Nebula runs on a roaming member`.
 
