@@ -111,7 +111,13 @@ in
       # module's sops.secrets.* entries; ZFS datasets created on tank0; router
       # DHCP advertises (scheelite-IP, 1.1.1.1) as DNS.
       sops.enable = true;
-      nebula.enable = true;
+      # Routes between the mesh and the LAN for members in the group
+      # admin, and forwards nothing else.
+      nebula = {
+        enable = true;
+        gateway.enable = true;
+        gateway.lanInterface = "eno1";
+      };
       caddy = {
         enable = true;
         acmeEmail = theonecfg.knownUsers.djacu.email;
