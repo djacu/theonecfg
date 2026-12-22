@@ -61,6 +61,17 @@
     theonecfg.users.djacu.enable = true;
     users.users.djacu.hashedPassword = "$y$j9T$HsZLS5K3Ussv6HQ1waB4D/$YheNUEkDR3l0W21rFjhAcnWdNuouXBSr.OZN3ptT4o3";
 
+    theonecfg.services.sops.enable = true;
+    theonecfg.services.nebula = {
+      enable = true;
+      isLighthouse = true;
+    };
+    # Traffic for the reserved address arrives at the anchor address, and
+    # a reply only leaves as the reserved address when it is sent from
+    # there. Listening on every address, Nebula answers from the droplet's
+    # own address and no member gets a reply.
+    services.nebula.networks.homelab.listen.host = "10.48.0.5";
+
     # A 25 GB disk, and every deploy adds a system generation.
     nix.gc = {
       automatic = true;
