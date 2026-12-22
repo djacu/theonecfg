@@ -70,6 +70,17 @@ the default gateway, the `by-path` name of the 25 G disk, and the password hash.
 for user `djacu` on magnetite. Use one that is used nowhere else: it is typed for sudo on an
 internet-facing host at every deploy.
 
+`mkpasswd` asks once and accepts an empty line. Check the hash against the password before it goes
+into the host file, with the hash in place of `<HASH>`:
+
+```fish
+nix shell .#perl -c perl -e 'system("stty -echo"); print STDERR "Password again: "; chomp(my $p = <STDIN>); system("stty echo"); print STDERR "\n"; print crypt($p, $ARGV[0]) eq $ARGV[0] ? "matches\n" : "DOES NOT MATCH\n"' '<HASH>'
+```
+
+It must print `matches`. On the first execution (2026-12-21) the hash was that of an empty
+password. The console then let `djacu` in with no prompt, sudo refused the empty password, so
+nothing on the host could become root, and the droplet had to be rebuilt and installed again.
+
 These values go into `nixosConfigurations/magnetite/default.nix` and `disko.nix`, and the reserved
 address goes into the host registry (`theonecfg/default.nix`) as `publicAddress`.
 
@@ -207,12 +218,27 @@ ssh djacu@<PUBLIC_IP> 'systemctl is-system-running; findmnt -no FSTYPE /; free -
 
 Expected: `running`, `ext4`, about 2 GB of RAM.
 
-The first `ssh` asks to accept a new host key. Before accepting, open the droplet's console in the
-DigitalOcean panel, log in as `djacu` with the password from "Read the droplet", and run
-`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. The fingerprint must be the one `ssh` shows.
-magnetite's sops recipient is derived from this key below, so a wrong key here would encrypt
-magnetite's secrets to a stranger. Do not reach for `StrictHostKeyChecking=no` to get past the
-prompt.
+The first `ssh` asks to accept a new host key. Before accepting, open the Recovery Console in the
+DigitalOcean panel (Settings tab, "Recovery console", Launch Console), log in as `djacu` with the
+password from "Read the droplet", and run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. The
+fingerprint must be the one `ssh` shows. magnetite's sops recipient is derived from this key
+below, so a wrong key here would encrypt magnetite's secrets to a stranger. Do not reach for
+`StrictHostKeyChecking=no` to get past the prompt.
+
+The console must ask for the password. If it lets `djacu` in without one, the hash in the host
+file is that of an empty password: stop and see "Read the droplet".
+
+The panel's other console, the Droplet Console or "Web Console", does not work on this host. It
+logs in over SSH through DigitalOcean's agent, which only their own images carry, and fails with
+`ssh: unable to authenticate`.
+
+Then check that sudo takes the password:
+
+```fish
+ssh -t djacu@<PUBLIC_IP> sudo true; echo "status=$status"
+```
+
+Expected: `status=0`.
 
 ## Post-install checks
 
@@ -309,12 +335,15 @@ see "A break-in at magnetite" in `docs/runbooks/nebula-certificates.md`.
 
 ## Recovery
 
-When SSH to magnetite fails, the way back in is the droplet's recovery console in the DigitalOcean
-panel: log in as `djacu` with the password from "Read the droplet". There is no root password and
-no root login.
+When SSH to magnetite fails, the way back in is the Recovery Console in the DigitalOcean panel
+(Settings tab, "Recovery console", Launch Console): log in as `djacu` with the password from "Read
+the droplet". There is no root password and no root login.
 
-A droplet whose install never booted has nothing to log in to. Start again from "Rebuild
-magnetite".
+A droplet whose install never booted, or on which sudo does not work, cannot be repaired from
+inside. Put the stock image back with Settings → Rebuild (or Actions → Restore base image), which
+keeps the droplet's address, and install again. The installed system gets a new SSH host key, so
+drop the old entry first with `ssh-keygen -R <PUBLIC_IP>` and compare the new fingerprint as in
+"After the install".
 
 ## First execution
 
