@@ -6,6 +6,7 @@ inputs: {
     argentite = {
       type = "desktop";
       forwardAgent = true;
+      meshAddress = "10.10.0.3";
     };
     cassiterite = {
       type = "laptop";
@@ -14,6 +15,7 @@ inputs: {
     ilmenite = {
       type = "laptop";
       forwardAgent = true;
+      meshAddress = "10.10.0.6";
     };
     malachite = {
       type = "laptop";
@@ -22,6 +24,7 @@ inputs: {
     scheelite = {
       type = "server";
       forwardAgent = true;
+      meshAddress = "10.10.0.2";
     };
     test-vm = {
       type = "virtual";
