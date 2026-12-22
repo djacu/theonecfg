@@ -32,6 +32,9 @@
     theonecfg.profiles.common.enable = true;
     theonecfg.profiles.desktop.enable = true;
 
+    theonecfg.services.sops.enable = true;
+    theonecfg.services.nebula.enable = true;
+
     theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
