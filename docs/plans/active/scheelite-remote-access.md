@@ -602,7 +602,7 @@ module). The module's options at the pin (2026-12-20): `ca`, `cert`, `key`,
 | `isRelay` (→ `relay.am_relay`)    | true        | false                         | false             | false                                        |
 | `lighthouses`, `relays`           | —           | `[ "10.10.0.1" ]`             | `[ "10.10.0.1" ]` | `[ "10.10.0.1" ]`                            |
 | `staticHostMap`                   | —           | `10.10.0.1` → `<vps-ip>:4242` | same              | same                                         |
-| `listen.port`                     | 4242        | 4242                          | 4242              | 0 (roaming: "recommended for roaming nodes") |
+| `listen.port`                     | 4242        | 4242                          | 4243              | 0 (roaming: "recommended for roaming nodes") |
 | `punchy.punch` / `punchy.respond` | —           | true / true                   | true / true       | true / true                                  |
 | `tun.unsafe_routes`               | none        | none                          | none              | `10.0.10.0/24 via 10.10.0.2, metric 2000`    |
 
@@ -1039,6 +1039,19 @@ with Static Port for scheelite's UDP 4242, and then works only from
 networks whose own router keeps ports. That rule lives on pfSense, outside
 this repository. It opens nothing inbound.
 
+Measured on 2026-12-21, and different from that default: the owner's router
+keeps the source port of outgoing UDP. Three UDP ports tried from argentite
+came out unchanged, and the lighthouse saw scheelite arrive from port 4242.
+TCP source ports are rewritten. The owner set the router up that way on
+purpose, for other software, so it stays. Two consequences. The home side is already
+the "keeps ports" row, so a direct path depends on the other network only,
+and no rule has to be added for it. And two members at home cannot both
+talk to the lighthouse from the same port: with scheelite and argentite
+both on 4242 the lighthouse heard scheelite only, and argentite's
+handshakes timed out. argentite therefore listens on 4243. Members on a
+random port (laptops, the phone app if it is left on a random port) do not
+meet this.
+
 Not covered: a real pfSense, a real phone and carrier, the Mobile Nebula
 app, the NixOS firewall and `networking.nat` (the test used hand-written
 nftables rules), NetworkManager, DNS, long idle periods, and the NixOS
@@ -1066,10 +1079,13 @@ Each is reasoned and not yet tested on the real machines:
    3 on cellular. If it fails, phone access to named services is an open
    question for the owner. No fallback is agreed.
 1. Remote traffic to scheelite and the LAN is relayed through the VPS.
-   Tested in simulation only. pfSense's default is documented as
-   port-randomizing. The owner's cellular carrier is not checked. Remote
-   traffic to argentite's mesh address rides inside the scheelite tunnel
-   (see "Machine names"), also seen in simulation only.
+   Tested in simulation only, and less certain since 2026-12-21: the
+   owner's router turned out to keep UDP source ports (see "Local test"),
+   so a direct path can form from a network that keeps them too. The
+   owner's cellular carrier is not checked. Phase 2 reads the path with
+   `nebula ctl print-tunnel`. Remote traffic to argentite's mesh address
+   rides inside the scheelite tunnel (see "Machine names"), also seen in
+   simulation only.
 1. The relay and the VPS's transfer allowance are enough for the owner's
    own Jellyfin streaming. Not measured. Home upload is the other ceiling.
 1. The DNS unit works under NetworkManager on a laptop as it did in the
@@ -1144,8 +1160,9 @@ Each is reasoned and not yet tested on the real machines:
    network there overlaps `10.10.0.0/24`. The droplet's private address
    gets the same check when the droplet is created, before the first
    certificate is signed.
-1. Whether to add the static-port rule on pfSense. Without it remote
-   traffic stays relayed. Can be decided after Phase 1.
+1. Whether to add the static-port rule on pfSense. Measured on 2026-12-21:
+   the router already keeps UDP source ports, so the rule looks
+   unnecessary. Phase 2 shows whether remote traffic goes direct.
 1. The author's calls, each marked where it appears: the laptop DNS variant
    (listed first), SSH on the VPS (public, keys only), `admin` members
    admitting each other on any port, the VM test in Phase 1, keeping the

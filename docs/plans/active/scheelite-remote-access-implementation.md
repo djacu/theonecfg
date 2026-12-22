@@ -835,6 +835,8 @@ Expected: both units `active` and a listener on `<ANCHOR_IP>:4242`. scheelite an
 
 magnetite has no route to `10.0.10.0/24`, so a probe of a LAN address from there would fail for that reason and prove nothing. The VM test gives its lighthouse that route and checks that the gateway still refuses it.
 
+Result of the first run, 2026-12-21: magnetite and scheelite passed, and argentite's handshakes with the lighthouse timed out. The home router keeps the source port of outgoing UDP (measured from argentite with three ports), so scheelite and argentite both arrived from port 4242 and the router dropped the second. Fix: the module's listen port became a default, and argentite sets 4243 on the upstream option. Steps 1 and 2 are repeated for argentite after that.
+
 - [ ] **Step 3 (owner): magnetite comes back unattended.** `ssh -t djacu@<PUBLIC_IP> sudo reboot`, wait a minute, then `ssh djacu@<PUBLIC_IP> 'systemctl is-active nebula@homelab'` prints `active` and `ssh djacu@scheelite 'journalctl -u nebula@homelab --since -5min | grep certName=magnetite | tail -1'` shows a new handshake.
 
 - [ ] **Step 4 (agent):** Record in the spec's "Remaining assumptions" that assumption 11 (the provider allows inbound UDP 4242 and a NixOS install) is confirmed, with the date.
@@ -1021,7 +1023,7 @@ ______________________________________________________________________
 
 - [ ] **Step 1 (owner):** Install Mobile Nebula from the Play Store. Create a site; the app generates its key and shows the public key. Sign it with the runbook's phone section, and check the result with the runbook's print command: `groups ["admin"]`, `networks ["10.10.0.10/24"]`. Give the app the certificate and `ca.crt`.
 
-- [ ] **Step 2 (owner):** In the site's configuration: static host `10.10.0.1` → `<PUBLIC_IP>:4242`, lighthouse `10.10.0.1`, unsafe route `10.0.10.0/24` via `10.10.0.2`, and under Advanced → DNS resolvers `10.0.10.111`. Android's Private DNS setting: Off or Automatic. The app has no relay setting and needs none: a device uses the relay that the member it is reaching advertises, and scheelite advertises magnetite (checked in simulation with a member that lists no relay).
+- [ ] **Step 2 (owner):** In the site's configuration: static host `10.10.0.1` → `<PUBLIC_IP>:4242`, lighthouse `10.10.0.1`, unsafe route `10.0.10.0/24` via `10.10.0.2`, and under Advanced → DNS resolvers `10.0.10.111`. Android's Private DNS setting: Off or Automatic. Leave the app's listen port at its default if that is 0 (a random port); it must not be 4242 or 4243, which scheelite and argentite use behind the same router. The app has no relay setting and needs none: a device uses the relay that the member it is reaching advertises, and scheelite advertises magnetite (checked in simulation with a member that lists no relay).
 
 - [ ] **Step 3 (owner): On cellular, wifi off.** Open `https://grafana.scheelite.dev` and the Jellyfin app. Both load. Note what the app's connection view shows for `10.10.0.2` (direct or relayed).
 
@@ -1086,7 +1088,7 @@ There is no Alertmanager and no SMTP relay (issue #53). The rule shows on the Al
 
 ### Task 19: Direct connections (owner, agent, optional, any time after Task 10)
 
-- [ ] **Step 1 (owner):** pfSense: Firewall → NAT → Outbound, mode Hybrid. Add a rule at the top: interface WAN, source `10.0.10.111/32`, protocol UDP, source port `4242`, Static Port checked.
+- [ ] **Step 1 (owner):** Do Step 2 first. On 2026-12-21 the router was found to keep UDP source ports already, so this rule is probably not needed. Only if Step 2 shows a relayed path on a network known to keep ports: pfSense: Firewall → NAT → Outbound, mode Hybrid. Add a rule at the top: interface WAN, source `10.0.10.111/32`, protocol UDP, source port `4242`, Static Port checked.
 - [ ] **Step 2 (owner):** From ilmenite on a network away from home, after a few megabytes of traffic to scheelite, run the `print-tunnel` line from Task 15 Step 3 for `10.10.0.2`.
 
 Expected on a network whose router keeps port numbers: `currentRemote` holds the home's public address. An empty value means the path stays relayed on that network, which still works. The tunnel to argentite (`10.10.0.3`) does not change: it stays inside the tunnel to scheelite either way.
