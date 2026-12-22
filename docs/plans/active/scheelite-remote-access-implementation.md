@@ -837,7 +837,9 @@ magnetite has no route to `10.0.10.0/24`, so a probe of a LAN address from there
 
 Result of the first run, 2026-12-21: magnetite and scheelite passed, and argentite's handshakes with the lighthouse timed out. The home router keeps the source port of outgoing UDP (measured from argentite with three ports), so scheelite and argentite both arrived from port 4242 and the router dropped the second. Fix: the module's listen port became a default, and argentite sets 4243 on the upstream option. Steps 1 and 2 are repeated for argentite after that. Second run, same day: argentite pings scheelite's mesh address, the SSH probe prints `ssh=0`, and argentite's log has its handshake with magnetite.
 
-- [ ] **Step 3 (owner): magnetite comes back unattended.** `ssh -t djacu@<PUBLIC_IP> sudo reboot`, wait a minute, then `ssh djacu@<PUBLIC_IP> 'systemctl is-active nebula@homelab'` prints `active` and `ssh djacu@scheelite 'journalctl -u nebula@homelab --since -5min | grep certName=magnetite | tail -1'` shows a new handshake.
+- [x] **Step 3 (owner): magnetite comes back unattended.** `ssh -t djacu@<PUBLIC_IP> sudo reboot`, wait a minute, then `ssh djacu@<PUBLIC_IP> 'systemctl is-active nebula@homelab'` prints `active` and `ssh djacu@scheelite 'journalctl -u nebula@homelab --since -5min | grep certName=magnetite | tail -1'` shows a new handshake.
+
+Result, 2026-12-21: rebooted at 22:10:53; Nebula was `active` afterwards and scheelite logged a new handshake with magnetite at 22:11:22.
 
 - [x] **Step 4 (agent):** Record in the spec's "Remaining assumptions" that assumption 11 (the provider allows inbound UDP 4242 and a NixOS install) is confirmed, with the date.
 
