@@ -485,11 +485,11 @@ Expected: the build succeeds.
 
 - Produces: the age recipient of magnetite, reported by the owner, for Task 7.
 
-- [ ] **Step 1 (owner): Create the droplet.** DigitalOcean console: Ubuntu LTS x64 image, Basic shared CPU, Regular, 1 GiB RAM / 25 GB disk (confirm the price and the transfer allowance on the pricing page first), region SFO3 (or SFO2), authentication by the YubiKey SSH key, hostname `magnetite`. No backups, no cloud firewall. Without a cloud firewall nothing at the provider blocks UDP 4242 (spec assumption 11). Then Networking → Reserved IPs: create a reserved IPv4 address in the same datacenter and assign it to the droplet (free while assigned). From here on `<PUBLIC_IP>` is that reserved address and `<DROPLET_IP>` is the address the droplet came with.
+- [x] **Step 1 (owner): Create the droplet.** DigitalOcean console: Ubuntu LTS x64 image, Basic shared CPU, Regular, 1 GiB RAM / 25 GB disk (confirm the price and the transfer allowance on the pricing page first), region SFO3 (or SFO2), authentication by the YubiKey SSH key, hostname `magnetite`. No backups, no cloud firewall. Without a cloud firewall nothing at the provider blocks UDP 4242 (spec assumption 11). Then Networking → Reserved IPs: create a reserved IPv4 address in the same datacenter and assign it to the droplet (free while assigned). From here on `<PUBLIC_IP>` is that reserved address and `<DROPLET_IP>` is the address the droplet came with.
 
-- [ ] **Step 2 (owner): Resize for the install.** Power the droplet off, resize to the 2 GiB plan with "CPU and RAM only" selected, power it on. The installer needs 1.5 GB of RAM.
+- [x] **Step 2 (owner): Resize for the install.** Power the droplet off, resize to the 2 GiB plan with the disk kept at 25 GB, power it on. The panel's option for that reads "Downscale anytime by keeping the storage size fixed (25 GB)" (seen 2026-12-21); the documentation calls it "CPU and RAM only". The installer needs 1.5 GB of RAM.
 
-- [ ] **Step 3 (owner): Read the droplet's network and disk, and make a password hash.**
+- [x] **Step 3 (owner): Read the droplet's network and disk, and make a password hash.**
 
 ```fish
 ssh root@<DROPLET_IP> 'ip -4 -brief addr show eth0; ip route | grep default; free -m | head -2'
@@ -515,7 +515,9 @@ echo ping | nix shell .#socat -c socat -t3 - UDP:<PUBLIC_IP>:4242
 
 Expected: `ping` comes back. pfSense only lets the reply in if it arrives from the reserved address, so this is the whole question. If nothing comes back, stop and report: the design's assumption 14 has failed and magnetite's network setup has to change before the install.
 
-- [ ] **Step 4 (agent): Write the host.**
+Result, 2026-12-21: droplet in SFO3, own address `143.198.102.150/20`, gateway `143.198.96.1`, anchor `10.48.0.5/16` (no collision with the mesh range), reserved address `164.90.247.144`, 25 G disk at `virtio-pci-0000:00:06.0`. The UDP echo through the reserved address came back.
+
+- [x] **Step 4 (agent): Write the host.**
 
 `nixosConfigurations/magnetite/disko.nix`: one disk at the reported `by-path` device, GPT, a 1 MiB `EF02` partition and an ext4 root on the rest. Same shape as the owner's `nixos-anywhere-test1` host (Socal-Nix-User-Group/socal-nug pull request 105).
 
@@ -590,7 +592,7 @@ The `nix.gc` block is the author's call. No other host in the repo sets it.
 
 Registry: add the `magnetite` entry from the Interfaces block. `docs/reference/ores.md`: on the magnetite row set role `lighthouse`, hardware `DigitalOcean droplet (1 GiB)`, notes `Nebula lighthouse and relay`.
 
-- [ ] **Step 5 (agent): The runbook.** Fetch the owner's runbook and adapt it:
+- [x] **Step 5 (agent): The runbook.** Fetch the owner's runbook and adapt it:
 
 ```bash
 gh api 'repos/Socal-Nix-User-Group/socal-nug/contents/docs/runbooks/install-digitalocean-droplet-with-nixos-anywhere.md?ref=2b9ec2a3e18c435b5caf5e82b293f8a37ba74266' --jq .content | base64 -d > docs/runbooks/install-digitalocean-droplet-with-nixos-anywhere.md
@@ -618,7 +620,7 @@ Changes:
 
 - State the way back in when SSH to magnetite fails: the droplet's recovery console in the DigitalOcean panel, logging in as `djacu` with the password from Step 3.
 
-- [ ] **Step 6 (agent): Build and check.**
+- [x] **Step 6 (agent): Build and check.**
 
 Run: `nix build --no-link .#nixosConfigurations.magnetite.config.system.build.toplevel`
 Expected: succeeds.
@@ -642,7 +644,7 @@ Expected: `running`, `ext4`, about 2 GB of RAM. The first `ssh` asks to accept a
 
 Reboot once (`ssh -t djacu@<PUBLIC_IP> sudo reboot`; `-t` gives sudo a terminal to ask for the password) and repeat the last command.
 
-- [ ] **Step 8 (owner): Resize back.** Power off, resize to the 1 GiB plan (CPU and RAM only), power on. `ssh djacu@<PUBLIC_IP> free -m` shows about 1 GB. The address is unchanged.
+- [ ] **Step 8 (owner): Resize back.** Power off, resize to the 1 GiB plan, power on. `ssh djacu@<PUBLIC_IP> free -m` shows about 1 GB. The address is unchanged.
 
 - [ ] **Step 9 (owner): The age recipient.**
 
