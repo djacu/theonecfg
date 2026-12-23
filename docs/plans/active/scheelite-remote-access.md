@@ -1079,13 +1079,16 @@ apply there.
 
 ## Remaining assumptions
 
-Each is reasoned and not yet tested on the real machines:
+Each was reasoned and not tested on the real machines when the design
+was approved. Those checked since say so, with the date:
 
 1. NetworkManager's route metrics on the laptops are what was observed on
    argentite (600 on wifi) and documented (100 on ethernet). The kernel's
    choice between two metrics, and Nebula installing 2000, are tested.
    Verify in Phase 2 with `ip route get 10.0.10.111`. If it does not hold,
-   fall back to `install: false` and manage the route in NixOS.
+   fall back to `install: false` and manage the route in NixOS. Confirmed
+   on ilmenite on 2026-12-22, at home on wifi with Nebula running: the
+   route to `10.0.10.111` leaves by the wifi interface.
 1. Mobile Nebula's DNS resolver setting works on the phone. The Android
    code path is read in source (release v0.12.0), not run. Verify in Phase
    3 on cellular. If it fails, phone access to named services is an open
@@ -1098,11 +1101,18 @@ Each is reasoned and not yet tested on the real machines:
    `nebula ctl print-tunnel`. On the owner's phone hotspot on 2026-12-22
    both tunnels were relayed, before and after a few minutes of video.
    Remote traffic to argentite's mesh address must not ride inside the
-   scheelite tunnel (see "Machine names").
+   scheelite tunnel (see "Machine names"). With the firewall rule on
+   ilmenite, the same day: full-size pings and ssh between argentite and
+   ilmenite on the hotspot work, relayed.
 1. The relay and the VPS's transfer allowance are enough for the owner's
-   own Jellyfin streaming. Not measured. Home upload is the other ceiling.
+   own Jellyfin streaming. On 2026-12-22 a video played for a few minutes
+   on the phone's hotspot through the relay. The transfer it uses per hour
+   is still not measured. Home upload is the other ceiling.
 1. The DNS unit works under NetworkManager on a laptop as it did in the
-   sandbox test (see "Away from home"). The unit itself has not been run.
+   sandbox test (see "Away from home"). Confirmed on ilmenite on
+   2026-12-22, at home and on a phone hotspot: the LAN resolver is listed
+   first about a second after Nebula starts, the local network's servers
+   stay behind it, and stopping Nebula removes it.
 1. `10.10.0.0/24` collides with no other home VLAN and not with the
    droplet's private address. The home side is confirmed: the owner read
    pfSense on 2026-12-21 and nothing overlaps. The droplet's address is

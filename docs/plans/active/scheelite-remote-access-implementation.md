@@ -1016,7 +1016,9 @@ The last line leaves Nebula running. Stop it again if it should be off.
 
 Result, 2026-12-22: with Nebula stopped the list held only the hotspot's servers and example.com answered `HTTP/2 200`. Browser checks on the hotspot: two more services, one behind the Kanidm sign-in, and Jellyfin playback all worked; both tunnels were still relayed afterwards. After Nebula was started again the tunnel between argentite and ilmenite formed inside the tunnel to scheelite and ssh from argentite stalled. That led to the firewall rule on roaming members and the second home member in the VM test.
 
-- [ ] **Step 5 (agent):** From the owner's results, record in the spec's "Remaining assumptions" which of assumptions 1, 3, 4 and 5 are now confirmed, with the date. Commit on the phase's branch.
+After the rule was deployed to ilmenite (2026-12-22), from argentite with ilmenite on the hotspot: three of three full-size pings (`ping -s 1272`) answered and `ssh ilmenite` worked. argentite's log shows the laptop arriving through the relay there and from its LAN address at home, never from scheelite's address.
+
+- [x] **Step 5 (agent):** From the owner's results, record in the spec's "Remaining assumptions" which of assumptions 1, 3, 4 and 5 are now confirmed, with the date. Commit on the phase's branch.
 - [ ] **Step 6 (owner):** Merge the PR once Phase 3 is done. If the phone has to wait, merge now; Task 16's commit then goes on a new branch `djacu/remote-access-phase-3` with its own PR.
 
 Requirements 1, 2 and 5 are met for the laptop. Requirement 4's path exists; Immich and Nextcloud themselves are not enabled.
