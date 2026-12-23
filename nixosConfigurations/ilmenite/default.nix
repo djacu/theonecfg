@@ -72,6 +72,14 @@
 
     theonecfg.power.suspend-then-hibernate.enable = true;
 
+    theonecfg.services.sops.enable = true;
+    # Not started at boot: `sudo systemctl start nebula@homelab` when the
+    # home network is wanted from outside.
+    theonecfg.services.nebula = {
+      enable = true;
+      roaming.enable = true;
+    };
+
     theonecfg.storage.persistence.enable = true;
 
     theonecfg.storage.zfs-root.enable = true;
