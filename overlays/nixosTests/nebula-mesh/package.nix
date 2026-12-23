@@ -13,6 +13,7 @@ let
   mesh = {
     lighthouse = "10.10.0.1";
     gateway = "10.10.0.2";
+    desk = "10.10.0.3";
     roamer = "10.10.0.10";
   };
 
@@ -25,6 +26,7 @@ let
     nebula-cert ca -name test -duration 87600h
     nebula-cert sign -name lighthouse -networks ${mesh.lighthouse}/24 -groups edge
     nebula-cert sign -name gateway -networks ${mesh.gateway}/24 -groups admin -unsafe-networks ${lanSubnet}
+    nebula-cert sign -name desk -networks ${mesh.desk}/24 -groups admin
     nebula-cert sign -name roamer -networks ${mesh.roamer}/24 -groups admin
   '';
 
@@ -113,6 +115,19 @@ runTheonecfgNixOSTest {
         environment.systemPackages = [ pkgs.socat ];
       };
 
+    # A second member on the home LAN, as a desktop is. The router keeps
+    # UDP source ports where it can, so it listens on a port of its own.
+    desk =
+      { nodes, ... }:
+      {
+        virtualisation.vlans = [ 2 ];
+        networking.defaultGateway = routerLanAddress nodes;
+        theonecfg.services.nebula = member "desk" // {
+          lighthouse = lighthouseOf nodes;
+        };
+        services.nebula.networks.homelab.listen.port = 4243;
+      };
+
     lanhost =
       { nodes, ... }:
       {
@@ -173,6 +188,20 @@ runTheonecfgNixOSTest {
       roamer.succeed(
           "nebula ctl -socket /run/nebula/homelab/ctl.sock print-tunnel -json 10.10.0.2"
           " | tr -d ' \\n' | grep -q '\"currentRemote\":'"
+      )
+
+      # A second member at home. The roamer has a route to its LAN address
+      # through the gateway, and Nebula sends a handshake to every address
+      # it knows for a member. That one must not leave: a tunnel inside the
+      # tunnel loses full-size packets on a real network. The desk never
+      # sees the roamer arrive from the gateway's address, and full-size
+      # packets pass.
+      desk.wait_for_unit("nebula@homelab.service")
+      roamer.wait_until_succeeds("ping -c1 -W2 10.10.0.3", timeout=timedelta(seconds=60))
+      roamer.succeed("ping -c3 -W2 -s 1272 10.10.0.3")
+      desk.fail(
+          "journalctl -u nebula@homelab.service --no-pager"
+          f" | grep 'certName=roamer' | grep -q 'from={gw_lan}:'"
       )
 
       # The gateway's LAN address and a LAN-only host, through the mesh.

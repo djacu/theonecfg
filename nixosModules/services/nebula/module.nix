@@ -263,6 +263,27 @@ in
         }
       ];
 
+      # Nebula sends a handshake to every address it knows for a member,
+      # and away from home the LAN route above makes a home member's LAN
+      # address reachable through the gateway. The first answer wins, so
+      # the tunnel to that member can end up inside the tunnel to the
+      # gateway, where full-size packets are lost. Nebula's own packets
+      # are therefore kept out of its own tunnel. At home they leave by
+      # the local interface and this rule does not see them.
+      networking.firewall.extraCommands = ''
+        iptables -w -D OUTPUT -o nebula.${network} -m owner --uid-owner ${
+          config.services.nebula.networks.${network}.user
+        } -j DROP 2>/dev/null || true
+        iptables -w -A OUTPUT -o nebula.${network} -m owner --uid-owner ${
+          config.services.nebula.networks.${network}.user
+        } -j DROP
+      '';
+      networking.firewall.extraStopCommands = ''
+        iptables -w -D OUTPUT -o nebula.${network} -m owner --uid-owner ${
+          config.services.nebula.networks.${network}.user
+        } -j DROP 2>/dev/null || true
+      '';
+
       # Not started at boot. `systemctl start nebula@homelab` starts it
       # and `systemctl stop nebula@homelab` stops it.
       systemd.services."nebula@${network}".wantedBy = mkForce [ ];
