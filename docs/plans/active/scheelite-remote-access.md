@@ -237,7 +237,9 @@ Nebula uses its own CA. Three artifacts per host: the CA certificate
   key is on the YubiKey, and its offline backup is the one described in
   `docs/runbooks/renew-yubikey-gpg-subkeys.md`. If the YubiKey is lost, the
   CA key is recovered with that backup; whether the backup holds the
-  encryption subkey is for the owner to confirm. The CA key needs its own
+  encryption subkey is for the owner to confirm. Since 2026-12-22 that
+  matters less: the owner has more than one YubiKey, and a second one was
+  read and carries the same encryption key. The CA key needs its own
   `creation_rules` entry in `secrets/.sops.yaml`.
 - Author's call: the owner signs on a workstation with the YubiKey plugged
   in. The CA key is decrypted to tmpfs for the duration of the signing and
@@ -970,7 +972,15 @@ Requirements 1 and 2 met for the phone, and requirement 4's path.
    `nixosModules/users/djacu/module.nix` lists exactly one key. Since
    Phase 2 no host accepts an SSH password, so until the second key exists
    a lost YubiKey leaves the consoles: each machine's own, and the
-   droplet's recovery console at the provider.
+   droplet's recovery console at the provider. Settled on 2026-12-22
+   without a change: the owner has four YubiKeys. A second one was read on
+   argentite and has another serial number and the same three keys
+   (signature, encryption, authentication) as the one in daily use. The
+   one authorized key is therefore accepted from more than one card
+   already, and a second card also decrypts the sops files. The other two
+   cards were not read. A lost card cannot be shut out alone: the
+   authentication key would be replaced on the remaining cards and in
+   `nixosModules/users/djacu/module.nix`.
 
 Turning off SSH passwords was the second item of this phase and covered
 scheelite only. It moved to Phase 2 and to every host on 2026-12-21.

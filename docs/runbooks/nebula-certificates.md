@@ -208,7 +208,12 @@ Every certificate ends with the CA, in December 2036. Before then:
 
 ## Without the YubiKey
 
-The CA key is encrypted to the owner's PGP key only. It is recovered with
-the offline backup of that key, see
-`docs/runbooks/renew-yubikey-gpg-subkeys.md`. The owner confirms once that
-the backup holds the encryption subkey.
+The CA key is encrypted to the owner's PGP key only. Any YubiKey that
+carries the same encryption key decrypts it, and the owner has more than
+one (a second was read on 2026-12-22). After switching cards, run
+`gpg-connect-agent "scd serialno" "learn --force" /bye` so the agent uses
+the card that is plugged in.
+
+If every card is gone, the key is recovered with the offline backup of the
+PGP key, see `docs/runbooks/renew-yubikey-gpg-subkeys.md`. The owner
+confirms once that the backup holds the encryption subkey.

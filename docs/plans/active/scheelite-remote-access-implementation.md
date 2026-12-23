@@ -877,7 +877,7 @@ Expected: `[false,false]` for every host.
 
 The change reaches scheelite, argentite, ilmenite and magnetite with Task 15's deploy, which happens at home and before ilmenite's first trip. malachite and cassiterite get it when the owner next switches them on and deploys them; nothing in this plan waits for that. uraninite runs no SSH server.
 
-After this, a lost YubiKey means no SSH into any host until Task 18's second key exists. The way in is then the machine's own console, and for magnetite the droplet's recovery console.
+After this, a lost YubiKey means no SSH into any host until Task 18's second key exists. The way in is then the machine's own console, and for magnetite the droplet's recovery console. (Task 18 found on 2026-12-22 that a second YubiKey with the same key already exists.)
 
 ### Task 12: ilmenite's recipient, certificate and key (owner, agent, owner)
 
@@ -1094,11 +1094,13 @@ There is no Alertmanager and no SMTP relay (issue #53). The rule shows on the Al
 
 - Modify: `nixosModules/users/djacu/module.nix`
 
-- [ ] **Step 1 (owner):** Provide the public key line of a second key that does not live on the YubiKey in daily use. The key is as strong as the first: `djacu` is a trusted Nix user on every host, which is root in practice, and this key logs in to magnetite from the internet. Keep its private half offline or on a second hardware key.
+- [x] **Step 1 (owner):** Provide the public key line of a second key that does not live on the YubiKey in daily use. The key is as strong as the first: `djacu` is a trusted Nix user on every host, which is root in practice, and this key logs in to magnetite from the internet. Keep its private half offline or on a second hardware key.
 
-- [ ] **Step 2 (agent):** Append it to `users.users.djacu.openssh.authorizedKeys.keys`. Build scheelite and magnetite. Commit on the Phase 4 branch: `nixosModules.theonecfg.users.djacu: add a second authorized SSH key`. If the key arrives after the Phase 4 PR has merged, use a new branch and PR.
+- [x] **Step 2 (agent):** Append it to `users.users.djacu.openssh.authorizedKeys.keys`. Build scheelite and magnetite. Commit on the Phase 4 branch: `nixosModules.theonecfg.users.djacu: add a second authorized SSH key`. If the key arrives after the Phase 4 PR has merged, use a new branch and PR.
 
-- [ ] **Step 3 (owner):** Deploy to every host, verify a login with the second key on scheelite and magnetite, merge.
+- [x] **Step 3 (owner):** Deploy to every host, verify a login with the second key on scheelite and magnetite, merge.
+
+Result, 2026-12-22: no change needed. The owner has four YubiKeys. A second one, read on argentite with `gpg --card-status`, has another serial number and the same signature, encryption and authentication keys as the one in daily use. Every host already accepts it, because the authorized key in `nixosModules/users/djacu/module.nix` is that authentication key. The other two cards were not read.
 
 ### Task 19: Direct connections (owner, agent, optional, any time after Task 10)
 
