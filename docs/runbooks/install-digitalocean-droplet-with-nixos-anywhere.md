@@ -4,7 +4,7 @@ Procedure for installing `magnetite`, the Nebula lighthouse, onto a DigitalOcean
 with the droplet still running the stock Ubuntu image it was created from. The procedure was first
 executed for a test host in another repository on 2026-11-16 (Socal-Nix-User-Group/socal-nug, pull
 request 105) and is adapted here. Why magnetite exists and what it may reach is in
-`docs/plans/active/scheelite-remote-access.md`, section "The VPS".
+`docs/plans/completed/scheelite-remote-access.md`, section "The VPS".
 
 Unlike the laptop case, the target is not booted from a NixOS installer. Its `/etc/os-release`
 has no `VARIANT_ID`, so nixos-anywhere kexecs into a RAM-based installer first. Two consequences

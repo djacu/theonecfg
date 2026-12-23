@@ -1,6 +1,6 @@
 # Plan: scheelite remote access (Nebula mesh + VPS lighthouse)
 
-**Status:** Design approved by the owner on 2026-12-20. Implementation plan: `scheelite-remote-access-implementation.md`
+**Status:** Implemented. Approved by the owner on 2026-12-20, deployed and checked on the real machines in four phases on 2026-12-21 and 2026-12-22, then reviewed. Appendix A (public access) is not built. Implementation plan: `scheelite-remote-access-implementation.md`
 **Started:** 2026-09-19
 **Reviewed:** 2026-09-20 (adversarial pass against nixpkgs nebula 1.10.3 / caddy 2.11.4)
 **Resumed:** 2026-11-29 (the pin now has nebula 1.12.0 / caddy 2.11.9)

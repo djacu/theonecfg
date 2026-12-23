@@ -8,7 +8,7 @@
 
 **Tech Stack:** NixOS modules (this repo's conventions), nebula 1.12.0, sops-nix, disko and nixos-anywhere (droplet install), openresolv, NixOS VM tests (`runTheonecfgNixOSTest`), Prometheus node exporter textfile collector.
 
-**Spec:** `docs/plans/active/scheelite-remote-access.md`. Read its main body first. Appendix A (public access for family) is not implemented by this plan. Appendix B is history.
+**Spec:** `docs/plans/completed/scheelite-remote-access.md` (under `docs/plans/active/` while this plan was carried out). Read its main body first. Appendix A (public access for family) is not implemented by this plan. Appendix B is history.
 
 ## Global Constraints
 
@@ -1130,4 +1130,4 @@ Left as they are, by decision or for later: the roaming rule looks up the Nebula
 
 ## After the last phase
 
-- [ ] Set the spec's status line to implemented, with the date, and move both documents to `docs/plans/completed/`. In the same commit, change the references to the spec in `docs/runbooks/nebula-certificates.md` and `docs/runbooks/install-digitalocean-droplet-with-nixos-anywhere.md` to the new path. Commit: `docs/plans: scheelite remote access is implemented`.
+- [x] Set the spec's status line to implemented, with the date, and move both documents to `docs/plans/completed/`. In the same commit, change the references to the spec in `docs/runbooks/nebula-certificates.md` and `docs/runbooks/install-digitalocean-droplet-with-nixos-anywhere.md` to the new path. Commit: `docs/plans: scheelite remote access is implemented`.

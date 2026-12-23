@@ -7,7 +7,7 @@ certificate says because they trust the CA. Whoever holds the CA's private
 key can admit a device to the mesh, so that key is the one secret this
 runbook handles with care.
 
-The design is in `docs/plans/active/scheelite-remote-access.md`. The module
+The design is in `docs/plans/completed/scheelite-remote-access.md`. The module
 that uses the certificates is `nixosModules/services/nebula/module.nix`.
 
 All commands are for the owner, in fish, run from the repo root. The sops
