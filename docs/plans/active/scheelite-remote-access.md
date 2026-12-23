@@ -1092,7 +1092,8 @@ was approved. Those checked since say so, with the date:
 1. Mobile Nebula's DNS resolver setting works on the phone. The Android
    code path is read in source (release v0.12.0), not run. Verify in Phase
    3 on cellular. If it fails, phone access to named services is an open
-   question for the owner. No fallback is agreed.
+   question for the owner. No fallback is agreed. Confirmed on 2026-12-22
+   on cellular: Grafana and the Jellyfin app opened by name.
 1. Remote traffic to scheelite and the LAN is relayed through the VPS.
    Tested in simulation only, and less certain since 2026-12-21: the
    owner's router turned out to keep UDP source ports (see "Local test"),
@@ -1103,7 +1104,10 @@ was approved. Those checked since say so, with the date:
    Remote traffic to argentite's mesh address must not ride inside the
    scheelite tunnel (see "Machine names"). With the firewall rule on
    ilmenite, the same day: full-size pings and ssh between argentite and
-   ilmenite on the hotspot work, relayed.
+   ilmenite on the hotspot work, relayed. The phone itself, on cellular,
+   started relayed and moved to a direct connection 18 seconds later
+   (scheelite's log). So a direct path does form from that carrier, and
+   the laptop behind the phone's hotspot did not get one.
 1. The relay and the VPS's transfer allowance are enough for the owner's
    own Jellyfin streaming. On 2026-12-22 a video played for a few minutes
    on the phone's hotspot through the relay. The transfer it uses per hour
@@ -1134,7 +1138,10 @@ was approved. Those checked since say so, with the date:
    Nebula is out of the path. The phone has no route metric: with the app
    on at home its traffic for `10.0.10.0/24` enters the tunnel, and the app
    is expected to reach scheelite's Nebula port directly over the wifi (how
-   phone VPN apps work in general, not verified for Mobile Nebula). A
+   phone VPN apps work in general, not verified for Mobile Nebula).
+   Confirmed on 2026-12-22: at home on wifi with the app on, scheelite's
+   log shows the phone's handshake arriving from the phone's own LAN
+   address, and Grafana and Jellyfin loaded. A
    machine that later joins from another home network behaves differently:
    the `/24` route into the tunnel beats the default route whatever its
    metric, Nebula's own packets to `10.0.10.111:4242` take that route too
@@ -1142,8 +1149,9 @@ was approved. Those checked since say so, with the date:
    relayed through the VPS. The remedy there is Nebula off at home.
 1. The phone's Private DNS setting does not send DNS elsewhere. Android's
    Private DNS set to a provider hostname is expected to bypass the app's
-   DNS setting; Off or Automatic should not. Not verified. Phase 3 checks
-   it.
+   DNS setting; Off or Automatic should not. With the setting at Off or
+   Automatic, names resolved through the app on 2026-12-22. A provider
+   hostname was not tried.
 1. The provider allows inbound UDP 4242 and a NixOS install. Confirmed on
    2026-12-21: NixOS is installed on the droplet, and Nebula on UDP 4242
    serves scheelite and argentite there.

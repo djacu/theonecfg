@@ -1033,17 +1033,19 @@ ______________________________________________________________________
 
 - Create: `nixosModules/services/nebula/pki/phone.crt`
 
-- [ ] **Step 1 (owner):** Install Mobile Nebula from the Play Store. Create a site; the app generates its key and shows the public key. Sign it with the runbook's phone section, and check the result with the runbook's print command: `groups ["admin"]`, `networks ["10.10.0.10/24"]`. Give the app the certificate and `ca.crt`.
+- [x] **Step 1 (owner):** Install Mobile Nebula from the Play Store. Create a site; the app generates its key and shows the public key. Sign it with the runbook's phone section, and check the result with the runbook's print command: `groups ["admin"]`, `networks ["10.10.0.10/24"]`. Give the app the certificate and `ca.crt`.
 
-- [ ] **Step 2 (owner):** In the site's configuration: static host `10.10.0.1` → `<PUBLIC_IP>:4242`, lighthouse `10.10.0.1`, unsafe route `10.0.10.0/24` via `10.10.0.2`, and under Advanced → DNS resolvers `10.0.10.111`. Android's Private DNS setting: Off or Automatic. Leave the app's listen port at its default if that is 0 (a random port); it must not be 4242 or 4243, which scheelite and argentite use behind the same router. The app has no relay setting and needs none: a device uses the relay that the member it is reaching advertises, and scheelite advertises magnetite (checked in simulation with a member that lists no relay).
+- [x] **Step 2 (owner):** In the site's configuration: static host `10.10.0.1` → `<PUBLIC_IP>:4242`, lighthouse `10.10.0.1`, unsafe route `10.0.10.0/24` via `10.10.0.2`, and under Advanced → DNS resolvers `10.0.10.111`. Android's Private DNS setting: Off or Automatic. Leave the app's listen port at its default if that is 0 (a random port); it must not be 4242 or 4243, which scheelite and argentite use behind the same router. The app has no relay setting and needs none: a device uses the relay that the member it is reaching advertises, and scheelite advertises magnetite (checked in simulation with a member that lists no relay).
 
-- [ ] **Step 3 (owner): On cellular, wifi off.** Open `https://grafana.scheelite.dev` and the Jellyfin app. Both load. Note what the app's connection view shows for `10.10.0.2` (direct or relayed).
+- [x] **Step 3 (owner): On cellular, wifi off.** Open `https://grafana.scheelite.dev` and the Jellyfin app. Both load. Note what the app's connection view shows for `10.10.0.2` (direct or relayed).
 
-- [ ] **Step 4 (owner): At home on wifi with the app on.** The same two still load. Note again what the connection view shows for `10.10.0.2`.
+- [x] **Step 4 (owner): At home on wifi with the app on.** The same two still load. Note again what the connection view shows for `10.10.0.2`.
 
-- [ ] **Step 5 (agent):** Commit the phone's certificate: `nixosModules.theonecfg.services.nebula: record the phone's certificate`. Update assumptions 2, 9 and 10 in the spec with the results and the date.
+- [x] **Step 5 (agent):** Commit the phone's certificate: `nixosModules.theonecfg.services.nebula: record the phone's certificate`. Update assumptions 2, 9 and 10 in the spec with the results and the date.
 
 If the DNS resolver setting does not work on the phone, stop. The spec says that question goes back to the owner.
+
+Result, 2026-12-22: the phone's public key came over as a file, and the certificate and the CA went back as QR codes (`nebula-cert sign -out-qr`, `nebula-cert print -out-qr`). On cellular and at home on wifi with the site on, Grafana and the Jellyfin app loaded. The installed app's host page has no relay or remote section, so the path was read from scheelite's log: on cellular the phone arrived through the relay and moved to a direct connection 18 seconds later; at home it arrived from its own LAN address.
 
 ______________________________________________________________________
 
