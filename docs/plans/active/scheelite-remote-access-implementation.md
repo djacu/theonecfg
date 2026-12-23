@@ -961,12 +961,12 @@ As run, 2026-12-22: no PR. The owner checks each phase on the machines, fast-for
 
 ### Task 15: Deploy and verify Phase 2 (owner, agent)
 
-- [ ] **Step 1:** At home: deploy scheelite, argentite and magnetite, then ilmenite (locally on ilmenite), then apply the home configuration on argentite and ilmenite (commands in Global Constraints). This deploy also turns off SSH passwords (Task 11). For scheelite and magnetite, keep the session used for the deploy open until a second `ssh <host> true` has succeeded.
-- [ ] **Step 2: At home on wifi, on ilmenite.**
+- [x] **Step 1:** At home: deploy scheelite, argentite and magnetite, then ilmenite (locally on ilmenite), then apply the home configuration on argentite and ilmenite (commands in Global Constraints). This deploy also turns off SSH passwords (Task 11). For scheelite and magnetite, keep the session used for the deploy open until a second `ssh <host> true` has succeeded.
+- [x] **Step 2: At home on wifi, on ilmenite.**
 
 ```fish
 systemctl is-active nebula@homelab
-sudo systemctl start nebula@homelab
+sudo systemctl start nebula@homelab; sleep 3
 ip route get 10.0.10.111
 grep nameserver /etc/resolv.conf
 resolvconf -l | head -20
@@ -976,12 +976,14 @@ timeout 3 bash -c "</dev/tcp/10.0.10.111/5435"; echo postgres-forward=$status
 ssh djacu@<PUBLIC_IP> 'ping -c1 -W2 10.10.0.2 >/dev/null; echo ping=$status; timeout 3 bash -c "</dev/tcp/10.10.0.2/22" 2>/dev/null; echo ssh=$status'
 ```
 
-Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. One exception: right after the deploy that first brings the host key, the line can print `active`. sops-nix asks for a restart of the units that use a changed secret, and the switch starts a unit on that list even if it was stopped. That happens once per key change. The boot behaviour is checked after a reboot, and by the VM test. After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
+Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. It also printed `inactive` right after the deploy that first brought the host key (2026-12-22), so the arrival of the key does not start it. After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
 
-- [ ] **Step 3: Away from home, on ilmenite tethered to the phone.**
+Result, 2026-12-22, at home on wifi: all as expected. The route to `10.0.10.111` leaves by the wifi interface; `ssh argentite` reaches `10.10.0.3`, whose host key ilmenite already knew under argentite's LAN addresses; both password attempts are refused with only `publickey` offered; `postgres-forward=124`; from magnetite `ping=1` and `ssh=124`. The DNS unit takes about a second after Nebula starts, so `resolvconf -l` run in the same breath did not show the `nebula.homelab` entry yet. A moment later it was listed first. The command block now waits three seconds after the start.
+
+- [x] **Step 3: Away from home, on ilmenite tethered to the phone.**
 
 ```fish
-sudo systemctl start nebula@homelab
+sudo systemctl start nebula@homelab; sleep 3
 grep nameserver /etc/resolv.conf
 curl -sI https://grafana.scheelite.dev | head -1
 ssh scheelite true; and echo scheelite-ok
@@ -996,6 +998,8 @@ Expected: `10.0.10.111` is listed first, followed by the tether's server. Grafan
 The last line prints the address each tunnel currently sends to. For `10.10.0.2` (scheelite) an empty value means relayed through magnetite, and an address means direct. For `10.10.0.3` (argentite) expect argentite's LAN address: the lighthouse hands out LAN addresses, ilmenite has a route to that range through scheelite, so the tunnel to argentite runs inside the tunnel to scheelite. That works and is slower than a tunnel of its own (seen in simulation, see the spec's "Machine names").
 
 Then in a browser on ilmenite: open two more services, one of them behind the Kanidm sign-in, and play a video in Jellyfin for a few minutes (requirement 2, assumption 4).
+
+Result, 2026-12-22, on the phone's hotspot, typed over `ssh ilmenite` from argentite: `10.0.10.111` first and the hotspot's servers after it; Grafana answered `HTTP/2 302`; both ssh lines printed; `10.0.10.1` answered the ping; `postgres-forward=124`; `currentRemote` was empty for both tunnels, so both were relayed. The tunnel to argentite did not run inside the tunnel to scheelite as predicted. The browser checks are the owner's to report. `ssh argentite` from ilmenite left argentite without its own gpg-agent sockets, see the spec's "Machine names" and issue #94.
 
 - [ ] **Step 4: Away from home with Nebula stopped.**
 

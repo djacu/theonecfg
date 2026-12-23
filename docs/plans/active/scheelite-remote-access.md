@@ -472,7 +472,8 @@ let the existing ssh host blocks
 `HostName = host` today) use it as `HostName`. `ssh argentite` then works
 wherever Nebula is up on both ends. No AdGuard change.
 
-Three consequences, found in the 2026-12-20 review:
+Three consequences, found in the 2026-12-20 review, and a fourth found
+on 2026-12-22 when the names first worked:
 
 - At home these names now depend on the lighthouse. Two members learn each
   other's current addresses from it, so a new `ssh argentite` from ilmenite
@@ -491,6 +492,12 @@ Three consequences, found in the 2026-12-20 review:
   there. ssh's host key check is what stops that, and it only can once the
   real key is on record. So the first `ssh argentite` and `ssh ilmenite`
   are made at home.
+- The same host blocks put the origin's gpg-agent sockets in place of the
+  target's own. When the session ends the target has none until
+  `systemctl --user restart 'gpg-agent*.socket'` is run there. This is
+  older than the mesh and showed up now because argentite and ilmenite
+  are each used with their own key. The owner chose to fix the forwarding
+  itself, tracked in issue #94. Until then the restart is the workaround.
 
 ### The answer must be reachable
 
