@@ -1061,14 +1061,14 @@ ______________________________________________________________________
 
 - Produces: read-only option `theonecfg.services.nebula.certMetrics` (a package: a directory holding `nebula_certs.prom`).
 
-- [ ] **Step 1: Write the check and see it fail.**
+- [x] **Step 1: Write the check and see it fail.**
 
 Run: `nix build .#nixosConfigurations.scheelite.config.theonecfg.services.nebula.certMetrics && cat result/nebula_certs.prom`
 Expected now: fails, the flake has no such attribute.
 
-- [ ] **Step 2: Implement.** New branch `djacu/remote-access-phase-4`. `certMetrics` is a `runCommand` over `./pki/*.crt` that writes one line per certificate, `nebula_cert_not_after_seconds{name="<details.name>"} <epoch seconds of details.notAfter>`, from `nebula-cert print -json`. When `config.theonecfg.services.monitoring.node-exporter.enable`: `services.prometheus.exporters.node.extraFlags = [ "--collector.textfile.directory=${cfg.certMetrics}" ]`. When `config.theonecfg.services.monitoring.prometheus.enable`: one entry in `services.prometheus.rules` with a single alert, `NebulaCertificateExpiring`, expression `nebula_cert_not_after_seconds - time() < 30 * 86400`.
+- [x] **Step 2: Implement.** New branch `djacu/remote-access-phase-4`. `certMetrics` is a `runCommand` over `./pki/*.crt` that writes one line per certificate, `nebula_cert_not_after_seconds{name="<details.name>"} <epoch seconds of details.notAfter>`, from `nebula-cert print -json`. When `config.theonecfg.services.monitoring.node-exporter.enable`: `services.prometheus.exporters.node.extraFlags = [ "--collector.textfile.directory=${cfg.certMetrics}" ]`. When `config.theonecfg.services.monitoring.prometheus.enable`: one entry in `services.prometheus.rules` with a single alert, `NebulaCertificateExpiring`, expression `nebula_cert_not_after_seconds - time() < 30 * 86400`.
 
-- [ ] **Step 3: Run the checks.**
+- [x] **Step 3: Run the checks.**
 
 Run: `nix build .#nixosConfigurations.scheelite.config.theonecfg.services.nebula.certMetrics && cat result/nebula_certs.prom`
 Expected: one line per file in `pki/`, among them `nebula_cert_not_after_seconds{name="scheelite"} ` followed by a ten-digit number.
@@ -1076,15 +1076,17 @@ Expected: one line per file in `pki/`, among them `nebula_cert_not_after_seconds
 Run: `nix build --no-link .#nixosConfigurations.scheelite.config.system.build.toplevel`
 Expected: succeeds.
 
-- [ ] **Step 4:** Commit: `nixosModules.theonecfg.services.nebula: export certificate expiry to Prometheus`. Push and open the Phase 4 PR.
+- [x] **Step 4:** Commit: `nixosModules.theonecfg.services.nebula: export certificate expiry to Prometheus`. Push and open the Phase 4 PR.
 
-- [ ] **Step 5 (owner):** Deploy scheelite, at home (the module changed). Then:
+- [x] **Step 5 (owner):** Deploy scheelite, at home (the module changed). Then:
 
 ```fish
 ssh scheelite 'curl -s 127.0.0.1:9100/metrics | grep -c nebula_cert_not_after_seconds; curl -s 127.0.0.1:9090/api/v1/rules | grep -o NebulaCertificateExpiring'
 ```
 
-Expected: the number of certificates in `pki/`, then `NebulaCertificateExpiring`. That shows the metric is scraped and the rule is loaded.
+Expected: the number of certificates in `pki/` plus two, then `NebulaCertificateExpiring`. The exporter adds a `# HELP` and a `# TYPE` line that also carry the metric's name. That shows the metric is scraped and the rule is loaded.
+
+Result, 2026-12-22: `8` and `NebulaCertificateExpiring`. Six certificates (argentite, ilmenite, magnetite, phone, scheelite and the CA), the exporter reports no read error, Prometheus holds all six series, and the rule is loaded and inactive.
 
 There is no Alertmanager and no SMTP relay (issue #53). The rule shows on the Alerts page of Prometheus's UI (`prometheus.scheelite.dev`) and notifies nobody. No Grafana panel is added: the repo provisions no dashboards, and the spec was changed to say so.
 
