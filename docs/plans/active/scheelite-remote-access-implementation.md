@@ -861,19 +861,19 @@ Decided by the owner on 2026-12-21: every machine stops accepting SSH passwords,
 
 - Modify: `nixosConfigurations/magnetite/default.nix`
 
-- [ ] **Step 1: Write the check and see it fail.**
+- [x] **Step 1: Write the check and see it fail.**
 
 Run: `nix eval --json .#nixosConfigurations --apply 'cs: builtins.mapAttrs (_: c: with c.config.services.openssh.settings; [ PasswordAuthentication KbdInteractiveAuthentication ]) cs'`
 Expected now: `[true,true]` for every host but magnetite.
 
-- [ ] **Step 2: Implement.** New branch `djacu/remote-access-phase-2` from `main`. In `nixosModules/profiles/common/module.nix`, next to `services.openssh.enable`: `services.openssh.settings = { PasswordAuthentication = false; KbdInteractiveAuthentication = false; };`. Every host enables this profile (checked by `nix eval` on 2026-12-21), test-vm included. In `nixosConfigurations/magnetite/default.nix` remove the same two settings, which the profile now supplies, and keep `PermitRootLogin = "no"`.
+- [x] **Step 2: Implement.** New branch `djacu/remote-access-phase-2` from `main`. In `nixosModules/profiles/common/module.nix`, next to `services.openssh.enable`: `services.openssh.settings = { PasswordAuthentication = false; KbdInteractiveAuthentication = false; };`. Every host enables this profile (checked by `nix eval` on 2026-12-21), test-vm included. In `nixosConfigurations/magnetite/default.nix` remove the same two settings, which the profile now supplies, and keep `PermitRootLogin = "no"`.
 
-- [ ] **Step 3: Run the check.**
+- [x] **Step 3: Run the check.**
 
 Run: the command from Step 1.
 Expected: `[false,false]` for every host.
 
-- [ ] **Step 4:** Commit: `nixosModules.theonecfg.profiles.common: turn off SSH password authentication`.
+- [x] **Step 4:** Commit: `nixosModules.theonecfg.profiles.common: turn off SSH password authentication`.
 
 The change reaches scheelite, argentite, ilmenite and magnetite with Task 15's deploy, which happens at home and before ilmenite's first trip. malachite and cassiterite get it when the owner next switches them on and deploys them; nothing in this plan waits for that. uraninite runs no SSH server.
 
@@ -887,11 +887,11 @@ After this, a lost YubiKey means no SSH into any host until Task 18's second key
 
 - Create: `secrets/ilmenite.yaml`, `nixosModules/services/nebula/pki/ilmenite.crt`
 
-- [ ] **Step 1 (owner):** On ilmenite: `nix shell .#ssh-to-age -c ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub`. Report the `age1...` line.
+- [x] **Step 1 (owner):** On ilmenite: `nix shell .#ssh-to-age -c ssh-to-age -i /etc/ssh/ssh_host_ed25519_key.pub`. Report the `age1...` line.
 
-- [ ] **Step 2 (agent):** On the phase's branch: add `&ilmenite_host` and the rule for `ilmenite\.yaml$` (pgp and age) to `secrets/.sops.yaml`. Commit: `secrets/.sops.yaml: add ilmenite`.
+- [x] **Step 2 (agent):** On the phase's branch: add `&ilmenite_host` and the rule for `ilmenite\.yaml$` (pgp and age) to `secrets/.sops.yaml`. Commit: `secrets/.sops.yaml: add ilmenite`.
 
-- [ ] **Step 3 (owner):** Runbook: sign ilmenite, create `secrets/ilmenite.yaml`, check the certificate (`groups ["admin"]`, `networks ["10.10.0.6/24"]`), commit certificate and secrets file together.
+- [x] **Step 3 (owner):** Runbook: sign ilmenite, create `secrets/ilmenite.yaml`, check the certificate (`groups ["admin"]`, `networks ["10.10.0.6/24"]`), commit certificate and secrets file together.
 
 ### Task 13: scheelite as gateway, ilmenite as roaming member (agent)
 
@@ -901,11 +901,11 @@ After this, a lost YubiKey means no SSH into any host until Task 18's second key
 
 - Modify: `nixosConfigurations/ilmenite/default.nix`
 
-- [ ] **Step 1:** scheelite: `nebula = { enable = true; gateway.enable = true; gateway.lanInterface = "eno1"; };`.
+- [x] **Step 1:** scheelite: `nebula = { enable = true; gateway.enable = true; gateway.lanInterface = "eno1"; };`.
 
-- [ ] **Step 2:** ilmenite: `theonecfg.services.sops.enable = true;` and `theonecfg.services.nebula = { enable = true; roaming.enable = true; };`.
+- [x] **Step 2:** ilmenite: `theonecfg.services.sops.enable = true;` and `theonecfg.services.nebula = { enable = true; roaming.enable = true; };`.
 
-- [ ] **Step 3:** Build and check.
+- [x] **Step 3:** Build and check.
 
 Run: `nix build --no-link .#nixosConfigurations.{scheelite,ilmenite}.config.system.build.toplevel`
 Expected: both succeed.
@@ -925,7 +925,7 @@ Expected: the output contains `-P FORWARD DROP`.
 Run: `nix eval --json '.#nixosConfigurations.ilmenite.config.systemd.services."nebula@homelab".wantedBy'`
 Expected: `[]`. The same path on scheelite gives `["multi-user.target"]`.
 
-- [ ] **Step 4:** One commit per host.
+- [x] **Step 4:** One commit per host.
 
 ### Task 14: Machine names over SSH (agent)
 
@@ -935,13 +935,13 @@ Expected: `[]`. The same path on scheelite gives `["multi-user.target"]`.
 
 - Modify: `homeModules/users/djacu/programs/gpg/module.nix`
 
-- [ ] **Step 1: Write the checks and see them fail.**
+- [x] **Step 1: Write the checks and see them fail.**
 
 Run: `nix eval --raw .#homeConfigurations.ilmenite-djacu.config.programs.ssh.settings.argentite.data.HostName`
 Expected now: `argentite`. Expected after the change: `10.10.0.3`.
 
-- [ ] **Step 2: Implement.** In `mkHostMatchBlock`, `HostName` becomes the host's `meshAddress` when the registry entry has `sshOverMesh = true`, and stays the host name otherwise.
-- [ ] **Step 3: Run the checks.**
+- [x] **Step 2: Implement.** In `mkHostMatchBlock`, `HostName` becomes the host's `meshAddress` when the registry entry has `sshOverMesh = true`, and stays the host name otherwise.
+- [x] **Step 3: Run the checks.**
 
 Run: `nix eval --raw .#homeConfigurations.ilmenite-djacu.config.programs.ssh.settings.argentite.data.HostName`
 Expected: `10.10.0.3`.
@@ -955,7 +955,9 @@ Expected: `scheelite`.
 Run: `nix eval .#homeConfigurations.ilmenite-djacu.config.programs.ssh.settings --apply 's: s ? magnetite'`
 Expected: `false`.
 
-- [ ] **Step 4:** Commit: `homeModules.theonecfg.users.djacu.programs.gpg: reach argentite and ilmenite at their mesh addresses`. Push and open the PR.
+- [x] **Step 4:** Commit: `homeModules.theonecfg.users.djacu.programs.gpg: reach argentite and ilmenite at their mesh addresses`. Push and open the PR.
+
+As run, 2026-12-22: no PR. The owner checks each phase on the machines, fast-forwards `main` to the phase's branch and pushes (decided for Phase 1 on 2026-12-21). ilmenite's recipient was derived from the key the laptop presents on the LAN, after the owner compared its fingerprint on the laptop's own screen.
 
 ### Task 15: Deploy and verify Phase 2 (owner, agent)
 
@@ -974,7 +976,7 @@ timeout 3 bash -c "</dev/tcp/10.0.10.111/5435"; echo postgres-forward=$status
 ssh djacu@<PUBLIC_IP> 'ping -c1 -W2 10.10.0.2 >/dev/null; echo ping=$status; timeout 3 bash -c "</dev/tcp/10.10.0.2/22" 2>/dev/null; echo ssh=$status'
 ```
 
-Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
+Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. One exception: right after the deploy that first brings the host key, the line can print `active`. sops-nix asks for a restart of the units that use a changed secret, and the switch starts a unit on that list even if it was stopped. That happens once per key change. The boot behaviour is checked after a reboot, and by the VM test. After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
 
 - [ ] **Step 3: Away from home, on ilmenite tethered to the phone.**
 
