@@ -277,9 +277,11 @@ Nebula uses its own CA. Three artifacts per host: the CA certificate
   all found in the 2026-12-20 review:
   - It reaches a host only when the owner deploys to it, and the home
     hosts are deployed at home. For a device lost on a trip the immediate
-    step is to power off the droplet in the provider's panel: nothing is
-    open at home, so that ends remote access for every device until the
-    blocklist is out.
+    step is to power off the droplet in the provider's panel. That ends
+    relayed and new connections. It does not end a direct tunnel that is
+    already up (final review, 2026-12-22), so Nebula is also stopped on
+    scheelite and argentite as soon as one of them can be reached. The
+    runbook has the order.
   - The phone app has no blocklist setting (a `TODO` in its source), so a
     phone never refuses a revoked certificate itself. The hosts do.
   - One entry blocks one certificate. A host that is signed again leaves
@@ -317,8 +319,23 @@ firewall.inbound = [
   # 10.0.10.111 to be reachable at all, and for the gateway role.
   { port = "any"; proto = "any"; group = "admin"; local_cidr = "10.0.10.0/24"; }
 ];
-firewall.outbound = [ { port = "any"; proto = "any"; host = "any"; } ];
+firewall.outbound = [
+  { port = "any"; proto = "any"; host = "any"; }
+  # What the LAN side sends to a member. Added after the final review on
+  # 2026-12-22, see below.
+  { port = "any"; proto = "any"; host = "any"; local_cidr = "10.0.10.0/24"; }
+];
 ```
+
+The second outbound rule was missing at first. On a host whose certificate
+covers other networks, a rule without `local_cidr` covers the mesh address
+only, outbound too. Replies from `10.0.10.x` then passed only while Nebula
+still tracked the connection they belonged to (12 minutes for an idle TCP
+connection), so an ssh session left idle would stall when the server spoke
+first. Measured on scheelite before the fix: a ping to a member from
+`10.0.10.111` got no reply. With the rule, new connections from the LAN to
+the mesh are stopped by the kernel's forward policy alone (see "Routing to
+VLAN 10").
 
 On argentite and the laptops: the first inbound rule and the outbound rule.
 Author's call: `admin` members admit each other on any port, and the NixOS
@@ -566,8 +583,14 @@ So the gateway role also limits forwarding. Author's call:
 
 ```nix
 networking.firewall.extraCommands = "ip46tables -w -P FORWARD DROP";
-networking.firewall.extraStopCommands = "ip46tables -w -P FORWARD ACCEPT";
 ```
+
+An earlier version set the policy back to accept in the firewall's stop
+commands. Those also run on every reload, so forwarding opened for a
+moment each time, and stayed open while the firewall was stopped (final
+review, 2026-12-22). Nothing resets the policy now: stopped, the gateway
+forwards nothing, and a host that gives up the role keeps the policy until
+it reboots.
 
 With the iptables firewall, `networking.nat` adds accept rules for traffic
 from the internal interface to the external one and for replies, and

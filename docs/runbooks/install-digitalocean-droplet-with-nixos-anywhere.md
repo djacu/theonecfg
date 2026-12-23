@@ -321,17 +321,32 @@ the same datacenter. Everything else about the new droplet is new: its own addre
 address, its gateway and its SSH host key. This can be done away from home.
 
 1. Create the droplet and assign the reserved address to it ("Create the droplet").
+
 1. Read it and run both checks ("Read the droplet").
+
 1. Put the new addresses, and the disk path if it changed, into
    `nixosConfigurations/magnetite/default.nix` and `disko.nix`.
-1. Install, check, reboot, resize back.
+
+1. Install, reboot, resize back. The new system cannot read its secrets yet, because they are
+   still encrypted to the old host key. Until step 6 Nebula does not start, and the checks that
+   expect `running` and no failed units do not hold. The login, the filesystem and the address
+   checks do.
+
 1. Replace the `magnetite_host` recipient in `secrets/.sops.yaml` with the new one ("The sops
-   recipient"), then `sops updatekeys secrets/magnetite.yaml`. That asks for the YubiKey.
-1. Deploy magnetite.
+   recipient"), then, from the repo root:
+
+   ```fish
+   sops --config secrets/.sops.yaml updatekeys secrets/magnetite.yaml
+   ```
+
+   That asks for the YubiKey. Without `--config`, sops looks for its rules file from the current
+   directory upwards and does not find the one in `secrets/`.
+
+1. Deploy magnetite, then run the post-install checks in full.
 
 No other host and no phone changes, because they all dial the reserved address, and no certificate
-carries an address of the droplet. After a break-in, magnetite also gets a new certificate first:
-see "A break-in at magnetite" in `docs/runbooks/nebula-certificates.md`.
+carries an address of the droplet. After a break-in, magnetite also gets a new certificate before
+step 4: see "A break-in at magnetite" in `docs/runbooks/nebula-certificates.md`.
 
 ## Recovery
 

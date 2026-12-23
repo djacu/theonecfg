@@ -976,7 +976,7 @@ timeout 3 bash -c "</dev/tcp/10.0.10.111/5435"; echo postgres-forward=$status
 ssh djacu@<PUBLIC_IP> 'ping -c1 -W2 10.10.0.2 >/dev/null; echo ping=$status; timeout 3 bash -c "</dev/tcp/10.10.0.2/22" 2>/dev/null; echo ssh=$status'
 ```
 
-Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. It also printed `inactive` right after the deploy that first brought the host key (2026-12-22), so the arrival of the key does not start it. After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
+Expected: the first line prints `inactive`, because a laptop does not start Nebula by itself. It also printed `inactive` right after the deploy that first brought the host key (2026-12-22). That case is special: `/run/secrets` did not exist yet. A later change of the host key does start Nebula on a laptop where it was stopped, because sops-nix asks for a restart of the units that use a changed secret and the switch starts a unit on that list (read in the pinned sources by the final review, not run). After the start, the route goes out the wifi interface, not `nebula.homelab`. Both password attempts end in `Permission denied` without asking for a password. The first `nameserver` is `10.0.10.111`. `resolvconf -l` shows the `nebula.homelab` entry before `NetworkManager`. `ssh argentite` now goes to `10.10.0.3` and asks to accept argentite's host key for that address; accepting it here, on the home network, means a later mismatch away from home is refused. `postgres-forward=124`: scheelite forwards for the mesh now, and the port forward into its Postgres containers is still closed to the LAN. From magnetite, `ping=1` and `ssh=124`, as in Task 10, now that scheelite carries the gateway rule.
 
 Result, 2026-12-22, at home on wifi: all as expected. The route to `10.0.10.111` leaves by the wifi interface; `ssh argentite` reaches `10.10.0.3`, whose host key ilmenite already knew under argentite's LAN addresses; both password attempts are refused with only `publickey` offered; `postgres-forward=124`; from magnetite `ping=1` and `ssh=124`. The DNS unit takes about a second after Nebula starts, so `resolvconf -l` run in the same breath did not show the `nebula.homelab` entry yet. A moment later it was listed first. The command block now waits three seconds after the start.
 
@@ -1106,14 +1106,27 @@ Result, 2026-12-22: no change needed. The owner has four YubiKeys. A second one,
 
 ### Task 19: Direct connections (owner, agent, optional, any time after Task 10)
 
-- [ ] **Step 1 (owner):** Do Step 2 first. On 2026-12-21 the router was found to keep UDP source ports already, so this rule is probably not needed. Only if Step 2 shows a relayed path on a network known to keep ports: pfSense: Firewall → NAT → Outbound, mode Hybrid. Add a rule at the top: interface WAN, source `10.0.10.111/32`, protocol UDP, source port `4242`, Static Port checked.
-- [ ] **Step 2 (owner):** From ilmenite on a network away from home, after a few megabytes of traffic to scheelite, run the `print-tunnel` line from Task 15 Step 3 for `10.10.0.2`.
+- [x] **Step 1 (owner):** Do Step 2 first. On 2026-12-21 the router was found to keep UDP source ports already, so this rule is probably not needed. Only if Step 2 shows a relayed path on a network known to keep ports: pfSense: Firewall → NAT → Outbound, mode Hybrid. Add a rule at the top: interface WAN, source `10.0.10.111/32`, protocol UDP, source port `4242`, Static Port checked.
+- [x] **Step 2 (owner):** From ilmenite on a network away from home, after a few megabytes of traffic to scheelite, run the `print-tunnel` line from Task 15 Step 3 for `10.10.0.2`.
 
-Expected on a network whose router keeps port numbers: `currentRemote` holds the home's public address. An empty value means the path stays relayed on that network, which still works. The tunnel to argentite (`10.10.0.3`) does not change: it stays inside the tunnel to scheelite either way.
+Expected on a network whose router keeps port numbers: `currentRemote` holds the home's public address. An empty value means the path stays relayed on that network, which still works. The tunnel to argentite (`10.10.0.3`) is relayed or direct in the same way. It no longer runs inside the tunnel to scheelite (Task 15).
 
-- [ ] **Step 3 (agent):** Record the owner's decision and the result in the spec's open item 4, with the date.
+- [x] **Step 3 (agent):** Record the owner's decision and the result in the spec's open item 4, with the date.
+
+Result, 2026-12-22: no rule added. The router already keeps UDP source ports. The phone on cellular moved to a direct tunnel 18 seconds after connecting. ilmenite behind the phone's hotspot stayed relayed, before and after a few minutes of video. The spec's open item 4 says so.
 
 ______________________________________________________________________
+
+## Final review
+
+Run on 2026-12-22 by a fresh reviewer over everything since `25736ff`. No critical finding. Fixed on `djacu/remote-access-review-fixes`:
+
+- scheelite's Nebula let LAN-side packets to a member through only while it still tracked their connection. The gateway now has an outbound rule for the LAN range. Seen on scheelite before the fix: `ping -I 10.0.10.111 10.10.0.3` got no reply.
+- The forward policy was set back to accept on every firewall reload and while the firewall was stopped. Nothing resets it now, and evaluation fails if the gateway or roaming role is used with the firewall off.
+- The VM test gained: a member reached from the gateway's LAN address, a LAN host refused on its way to the mesh, the policy through reload, stop and reboot, and revocation with a control fingerprint.
+- The runbooks: powering off the droplet does not end a direct tunnel that is already up; the order for replacing a certificate and for a break-in at magnetite; `sops updatekeys` needs `--config secrets/.sops.yaml`; a rebuilt droplet cannot read its secrets until its recipient is replaced.
+
+Left as they are, by decision or for later: the roaming rule looks up the Nebula user when the firewall starts; magnetite has no automatic updates and its password hash is in the repo; nscd can be left stopped by rapid resolver changes; scheelite tells the lighthouse its container addresses; the first ssh to argentite or ilmenite rests on trust on first use; an unattended reboot of argentite with sops has not been run; the VM test resolves no name.
 
 ## After the last phase
 

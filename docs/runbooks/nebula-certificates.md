@@ -147,23 +147,47 @@ git rm nixosModules/services/nebula/pki/<name>.crt
 ```
 
 Add the 64 hex characters to `blocklist` in
-`nixosModules/services/nebula/module.nix`, then deploy every host,
-scheelite and magnetite first. One entry blocks one certificate, not a
-name or a key.
+`nixosModules/services/nebula/module.nix`, then deploy every host that
+stays on the mesh, scheelite and magnetite first. One entry blocks one
+certificate, not a name or a key.
+
+A NixOS host whose certificate file is gone does not evaluate while it
+still enables Nebula. Either it gets a new certificate in the same change
+("Replace or renew a certificate"), or it leaves the mesh: turn off
+`theonecfg.services.nebula.enable` on it, and
+`theonecfg.services.sops.enable` if nothing else there uses sops.
 
 Deploy scheelite while at home. Away from home the deploy travels through
 the mesh and restarts Nebula on the way.
 
 ## A lost or stolen device
 
-1. From anywhere: power off the droplet in the DigitalOcean panel. Nothing
-   is open at home, so that cuts every remote path for every device, the
-   lost one included.
-1. At home: revoke the device's certificate as above and deploy scheelite,
-   argentite and ilmenite.
+1. If another member is at hand (a laptop away from home, or any machine
+   at home), stop Nebula on the home machines first. This ends every
+   tunnel into the house, including yours:
+
+   ```fish
+   ssh -t argentite sudo systemctl stop nebula@homelab
+   ssh -t scheelite sudo systemctl stop nebula@homelab
+   ```
+
+1. Power off the droplet in the DigitalOcean panel. This works from any
+   browser. It stops every relayed connection and every new one. It does
+   not end a direct tunnel that is already up: a device that reached
+   scheelite directly keeps that tunnel while its network stays the same,
+   and the phone gets a direct tunnel on cellular within seconds. That is
+   why step 1 comes first when it is possible, and has to follow as soon
+   as it is.
+
+1. At home: revoke the device's certificate as above, deploy scheelite,
+   argentite and ilmenite, and start Nebula again where step 1 stopped it
+   (`sudo systemctl start nebula@homelab`).
+
 1. Only then power the droplet on and deploy magnetite.
-1. For a NixOS device also remove its recipient and its rule from
-   `secrets/.sops.yaml` and delete its secrets file.
+
+1. For a NixOS device also turn off its Nebula and sops options or remove
+   the host from the repo, remove its recipient and its rule from
+   `secrets/.sops.yaml`, and delete its secrets file.
 
 The phone app has no blocklist setting, so a phone never refuses a revoked
 certificate itself. The hosts do.
@@ -171,15 +195,32 @@ certificate itself. The hosts do.
 ## Replace or renew a certificate
 
 `nebula-cert sign` refuses to overwrite a certificate file. The old
-certificate stays in git history and stays valid until 2036, so revoke it
-as above before signing the new one.
+certificate stays in git history and stays valid until 2036, so it is
+blocked in the same change. In order:
+
+1. Print the old certificate's fingerprint and keep it (the command under
+   "Revoke a certificate").
+1. `git rm nixosModules/services/nebula/pki/<name>.crt`
+1. Sign the new certificate under the same name and store the new key, as
+   in "Sign a NixOS host".
+1. Add the old fingerprint to `blocklist`.
+1. Deploy every host, scheelite and magnetite first.
+
+Between steps 2 and 3 the host does not evaluate. Nothing is deployed in
+between.
 
 ## A break-in at magnetite
 
-1. Revoke its certificate.
+1. Power the droplet off, or destroy it. As with a lost device, this
+   stops relayed and new connections and not a direct tunnel that is
+   already up. magnetite itself holds no tunnel anyone can use: its
+   certificate is admitted nowhere.
+1. Give magnetite a new certificate and key, and block the old one:
+   "Replace or renew a certificate", without its last step. Storing the
+   new key in `secrets/magnetite.yaml` needs only the YubiKey.
 1. Rebuild the droplet: "Rebuild magnetite" in
    `docs/runbooks/install-digitalocean-droplet-with-nixos-anywhere.md`.
-1. Sign a new certificate for it and store the new key.
+1. Deploy every host.
 
 ## Add a machine
 
