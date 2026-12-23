@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   theonecfg,
   ...
 }:
@@ -31,6 +32,7 @@ let
 
   inherit (lib.types)
     bool
+    package
     path
     str
     ;
@@ -100,6 +102,16 @@ in
         defaultText = literalExpression "theonecfg.knownHosts.magnetite.publicAddress";
         description = "Public address members dial to reach the lighthouse.";
       };
+    };
+
+    certMetrics = mkOption {
+      type = package;
+      readOnly = true;
+      description = ''
+        A directory with one file, nebula_certs.prom, that gives the end
+        of validity of every certificate in ./pki as a Prometheus metric.
+        The node exporter's textfile collector reads it.
+      '';
     };
 
     gateway = {
@@ -228,6 +240,24 @@ in
         };
       };
 
+      theonecfg.services.nebula.certMetrics =
+        pkgs.runCommand "nebula-cert-metrics"
+          {
+            nativeBuildInputs = [
+              config.services.nebula.networks.${network}.package
+              pkgs.jq
+            ];
+          }
+          ''
+            mkdir $out
+            for crt in ${./pki}/*.crt; do
+              nebula-cert print -json -path "$crt" \
+                | jq -r '.[] | "\(.details.name) \(.details.notAfter)"'
+            done | while read -r name notAfter; do
+              echo "nebula_cert_not_after_seconds{name=\"$name\"} $(date -d "$notAfter" +%s)"
+            done > $out/nebula_certs.prom
+          '';
+
       # The upstream module does not put nebula on the path. `nebula ctl`
       # shows whether a tunnel is direct or relayed.
       environment.systemPackages = [ config.services.nebula.networks.${network}.package ];
@@ -308,6 +338,33 @@ in
         script = "printf 'nameserver %s\\n' ${cfg.lan.dns} | resolvconf -a nebula.${network}";
         preStop = "resolvconf -d nebula.${network}";
       };
+    })
+
+    (mkIf config.theonecfg.services.monitoring.node-exporter.enable {
+      services.prometheus.exporters.node.extraFlags = [
+        "--collector.textfile.directory=${cfg.certMetrics}"
+      ];
+    })
+
+    (mkIf config.theonecfg.services.monitoring.prometheus.enable {
+      # Nothing sends this anywhere. It shows on the Alerts page of
+      # Prometheus.
+      services.prometheus.rules = [
+        (builtins.toJSON {
+          groups = [
+            {
+              name = "nebula";
+              rules = [
+                {
+                  alert = "NebulaCertificateExpiring";
+                  expr = "nebula_cert_not_after_seconds - time() < 30 * 86400";
+                  annotations.summary = "The Nebula certificate {{ $labels.name }} ends within 30 days.";
+                }
+              ];
+            }
+          ];
+        })
+      ];
     })
 
     (mkIf config.theonecfg.services.sops.enable {
