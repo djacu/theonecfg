@@ -995,13 +995,13 @@ for a in 10.10.0.2 10.10.0.3; sudo nebula ctl -socket /run/nebula/homelab/ctl.so
 
 Expected: `10.0.10.111` is listed first, followed by the tether's server. Grafana answers with an HTTP status line. Both ssh lines print. pfSense's LAN address answers the ping, which proves the `local_cidr` rule and the source rewrite. `postgres-forward=124` from the mesh too.
 
-The last line prints the address each tunnel currently sends to. For `10.10.0.2` (scheelite) an empty value means relayed through magnetite, and an address means direct. For `10.10.0.3` (argentite) expect argentite's LAN address: the lighthouse hands out LAN addresses, ilmenite has a route to that range through scheelite, so the tunnel to argentite runs inside the tunnel to scheelite. That works and is slower than a tunnel of its own (seen in simulation, see the spec's "Machine names").
+The last line prints the address each tunnel currently sends to. For `10.10.0.2` (scheelite) an empty value means relayed through magnetite, and an address means direct. For `10.10.0.3` (argentite) the same reading applies. It must never be an address in `10.0.10.0/24`: that would be the tunnel to argentite running inside the tunnel to scheelite, which loses full-size packets on the real network (see the spec's "Machine names"). A roaming member's firewall prevents it since 2026-12-22.
 
 Then in a browser on ilmenite: open two more services, one of them behind the Kanidm sign-in, and play a video in Jellyfin for a few minutes (requirement 2, assumption 4).
 
 Result, 2026-12-22, on the phone's hotspot, typed over `ssh ilmenite` from argentite: `10.0.10.111` first and the hotspot's servers after it; Grafana answered `HTTP/2 302`; both ssh lines printed; `10.0.10.1` answered the ping; `postgres-forward=124`; `currentRemote` was empty for both tunnels, so both were relayed. The tunnel to argentite did not run inside the tunnel to scheelite as predicted. The browser checks are the owner's to report. `ssh argentite` from ilmenite left argentite without its own gpg-agent sockets, see the spec's "Machine names" and issue #94.
 
-- [ ] **Step 4: Away from home with Nebula stopped.**
+- [x] **Step 4: Away from home with Nebula stopped.**
 
 ```fish
 sudo systemctl stop nebula@homelab
@@ -1013,6 +1013,8 @@ sudo systemctl start nebula@homelab
 Expected: `10.0.10.111` is gone from the list, and example.com answers.
 
 The last line leaves Nebula running. Stop it again if it should be off.
+
+Result, 2026-12-22: with Nebula stopped the list held only the hotspot's servers and example.com answered `HTTP/2 200`. Browser checks on the hotspot: two more services, one behind the Kanidm sign-in, and Jellyfin playback all worked; both tunnels were still relayed afterwards. After Nebula was started again the tunnel between argentite and ilmenite formed inside the tunnel to scheelite and ssh from argentite stalled. That led to the firewall rule on roaming members and the second home member in the VM test.
 
 - [ ] **Step 5 (agent):** From the owner's results, record in the spec's "Remaining assumptions" which of assumptions 1, 3, 4 and 5 are now confirmed, with the date. Commit on the phase's branch.
 - [ ] **Step 6 (owner):** Merge the PR once Phase 3 is done. If the phone has to wait, merge now; Task 16's commit then goes on a new branch `djacu/remote-access-phase-3` with its own PR.

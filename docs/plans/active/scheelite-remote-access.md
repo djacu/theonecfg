@@ -479,14 +479,19 @@ on 2026-12-22 when the names first worked:
   other's current addresses from it, so a new `ssh argentite` from ilmenite
   is expected to fail while the VPS is down, although both sit on the same
   LAN (read in Nebula's source, not run). The LAN address still works.
-- Away from home, the laptop's connection to argentite does not go through
-  the relay. The lighthouse hands out argentite's LAN address, the laptop
-  has a route to that range through scheelite, and Nebula uses it. The
-  tunnel to argentite therefore runs inside the tunnel to scheelite, with
-  scheelite rewriting the source. It works, packets are split in two on the
-  way (seen in simulation: fragment counters rise), and it never becomes a
-  direct connection, whatever pfSense is set to. Fine for SSH. Not a path
-  for bulk transfer.
+- Away from home, the laptop's connection to argentite could form inside
+  the tunnel to scheelite. The lighthouse hands out argentite's LAN
+  address, the laptop has a route to that range through scheelite, and
+  Nebula sends a handshake to every address it knows and takes the first
+  answer. In simulation that inner tunnel worked, with packets split in
+  two on the way. On the real network it did not (2026-12-22): pings from
+  argentite to ilmenite passed up to 1200 bytes of payload and failed at
+  1272, and ssh stalled in its key exchange. Which path formed was a race,
+  so the same pair had worked through the relay an hour earlier. A roaming
+  member's firewall now drops packets that the Nebula user sends out of
+  the Nebula interface, so that tunnel can only go through the relay or
+  directly. At home Nebula's packets leave by the local interface and the
+  rule does not see them.
 - These host blocks forward the gpg and ssh agents. With Nebula stopped on
   a foreign network, `10.10.0.3` is whatever machine has that address
   there. ssh's host key check is what stops that, and it only can once the
@@ -1090,9 +1095,10 @@ Each is reasoned and not yet tested on the real machines:
    owner's router turned out to keep UDP source ports (see "Local test"),
    so a direct path can form from a network that keeps them too. The
    owner's cellular carrier is not checked. Phase 2 reads the path with
-   `nebula ctl print-tunnel`. Remote traffic to argentite's mesh address
-   rides inside the scheelite tunnel (see "Machine names"), also seen in
-   simulation only.
+   `nebula ctl print-tunnel`. On the owner's phone hotspot on 2026-12-22
+   both tunnels were relayed, before and after a few minutes of video.
+   Remote traffic to argentite's mesh address must not ride inside the
+   scheelite tunnel (see "Machine names").
 1. The relay and the VPS's transfer allowance are enough for the owner's
    own Jellyfin streaming. Not measured. Home upload is the other ceiling.
 1. The DNS unit works under NetworkManager on a laptop as it did in the
