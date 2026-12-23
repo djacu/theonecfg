@@ -172,6 +172,12 @@ in
             ] <= 1;
           message = "theonecfg.services.nebula: at most one of isLighthouse, gateway.enable and roaming.enable can be set.";
         }
+        {
+          # Both roles depend on rules the firewall puts in place. Without
+          # it a gateway forwards everything.
+          assertion = !(cfg.gateway.enable || cfg.roaming.enable) || config.networking.firewall.enable;
+          message = "theonecfg.services.nebula: gateway.enable and roaming.enable need networking.firewall.enable.";
+        }
       ]
       # Nebula refuses to start on an entry that is not a fingerprint, and
       # the unit then restarts without end.
@@ -208,7 +214,20 @@ in
             proto = "any";
             host = "any";
           }
-        ];
+        ]
+        # A rule without local_cidr covers this host's mesh address only,
+        # outbound as well as inbound. What the LAN side sends to a member
+        # (a service's reply, a LAN host's answer) carries a LAN source
+        # and would pass only while Nebula still tracks the connection it
+        # belongs to. An idle ssh session then stalls when the server
+        # speaks first. New connections from the LAN to the mesh are
+        # stopped by the kernel's forward policy below, not here.
+        ++ optional cfg.gateway.enable {
+          port = "any";
+          proto = "any";
+          host = "any";
+          local_cidr = cfg.lan.subnet;
+        };
         # One definition. Nebula takes the rules in list order, and two
         # definitions would merge in an order this module does not control.
         # The lighthouse admits nothing: it only introduces and relays.
@@ -278,8 +297,13 @@ in
       # replies. With the policy at drop those rules are the whole list,
       # so nothing is forwarded between the LAN, the mesh and any other
       # network this host has, such as a container's.
+      #
+      # Nothing sets the policy back. The firewall runs its stop commands
+      # on every reload, so a reset there would open forwarding for a
+      # moment each time, and for as long as the firewall is stopped.
+      # Stopped, this host forwards nothing. A host that gives up the
+      # gateway role keeps the policy until it reboots.
       networking.firewall.extraCommands = "ip46tables -w -P FORWARD DROP";
-      networking.firewall.extraStopCommands = "ip46tables -w -P FORWARD ACCEPT";
     })
 
     (mkIf cfg.roaming.enable {

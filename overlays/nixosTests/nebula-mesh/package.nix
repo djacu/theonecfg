@@ -112,7 +112,10 @@ runTheonecfgNixOSTest {
           };
           lan.subnet = lanSubnet;
         };
-        environment.systemPackages = [ pkgs.socat ];
+        environment.systemPackages = [
+          pkgs.jq
+          pkgs.socat
+        ];
       };
 
     # A second member on the home LAN, as a desktop is. The router keeps
@@ -241,6 +244,32 @@ runTheonecfgNixOSTest {
       lanhost.fail(probe.format(gw_lan, 5435))  # port forward, from the LAN
       roamer.fail(probe.format(gw_lan, 5435))  # port forward, from the mesh
 
+      # What the LAN side sends to a member passes by rule, and not only
+      # while Nebula still remembers the connection it answers: the
+      # gateway reaches a member from its LAN address.
+      gateway.succeed(f"ping -c2 -W2 -I {gw_lan} 10.10.0.10")
+
+      # The other direction stays closed. A LAN host with a route to the
+      # mesh through the gateway reaches no member. The kernel's forward
+      # policy is the barrier.
+      lanhost.succeed(f"ip route add 10.10.0.0/24 via {gw_lan}")
+      lanhost.fail("ping -c1 -W2 10.10.0.10")
+
+      # The policy holds through a firewall reload, and while the firewall
+      # is stopped the gateway forwards nothing at all.
+      gateway.succeed("systemctl reload firewall")
+      gateway.succeed("iptables -S FORWARD | grep -qx -- '-P FORWARD DROP'")
+      gateway.succeed("systemctl stop firewall")
+      lanhost.fail(probe.format("10.233.1.2", 5432))
+      lanhost.fail(probe.format(gw_lan, 5435))
+      lanhost.fail("ping -c1 -W2 10.10.0.10")
+      gateway.succeed("systemctl start firewall")
+      assert roamer.succeed(f"curl -sf --max-time 8 http://{lan_ip}/").strip() == "lanhost"
+
+      # The roaming member's rule is there once, also after a reload.
+      roamer.succeed("systemctl reload firewall")
+      roamer.succeed("test $(iptables -S OUTPUT | grep -c 'nebula.homelab') = 1")
+
       # At home: a LAN route at NetworkManager's wifi metric wins.
       roamer.succeed(
           "ip link add home0 type dummy && ip link set home0 up"
@@ -284,6 +313,33 @@ runTheonecfgNixOSTest {
       roamer.wait_until_succeeds(
           f"curl -sf --max-time 8 http://{lan_ip}/", timeout=timedelta(seconds=120)
       )
+      gateway.succeed("iptables -S FORWARD | grep -qx -- '-P FORWARD DROP'")
+
+      # Revocation. The gateway's Nebula is restarted with a block list:
+      # first with a fingerprint that matches nothing, then with the
+      # roamer's, as `nebula-cert print` gives it. Only the second shuts
+      # the roamer out, and the desk still gets through.
+      def gateway_with_blocklist(fingerprint):
+          gateway.succeed(
+              f"sed 's/blocklist: \[\]/blocklist: [\"{fingerprint}\"]/' /etc/nebula/homelab.yml"
+              " > /run/nebula-revoked.yml"
+              f" && grep -q {fingerprint} /run/nebula-revoked.yml"
+              " && mkdir -p /run/systemd/system/nebula@homelab.service.d"
+              " && printf '[Service]\\nExecStart=\\nExecStart=%s\\n'"
+              " '/run/current-system/sw/bin/nebula -config /run/nebula-revoked.yml'"
+              " > /run/systemd/system/nebula@homelab.service.d/revoked.conf"
+              " && systemctl daemon-reload && systemctl restart nebula@homelab.service"
+          )
+
+
+      gateway_with_blocklist("0" * 64)
+      roamer.wait_until_succeeds("ping -c1 -W2 10.10.0.2", timeout=timedelta(seconds=60))
+      fingerprint = gateway.succeed(
+          "nebula-cert print -json -path ${pki}/roamer.crt | jq -r '.[0].fingerprint'"
+      ).strip()
+      gateway_with_blocklist(fingerprint)
+      desk.wait_until_succeeds("ping -c1 -W2 10.10.0.2", timeout=timedelta(seconds=60))
+      roamer.fail("timeout 30 sh -c 'until ping -c1 -W2 10.10.0.2; do sleep 1; done'")
 
       # Mesh unreachable: the local server stays behind the LAN resolver.
       lighthouse.shutdown()
